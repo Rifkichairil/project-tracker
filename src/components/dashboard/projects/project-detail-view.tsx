@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { ArrowRight, Pencil, Plus } from "lucide-react";
+import type { ProjectDetail } from "@/types";
+import { Avatar } from "@/components/avatar";
+import { Progress } from "@/components/progress";
+import { StatusPill, statusTone } from "@/components/status-pill";
+import { Timeline } from "@/components/timeline";
+import { Button } from "@/components/ui/button";
+import { tasks } from "@/data/tasks";
+import { ProjectTabs } from "./project-tabs";
+import { ContributorsCard } from "./contributors-card";
+import { ApprovalsCard } from "./approvals-card";
+import { TaskBoard } from "@/components/dashboard/tasks/task-board";
+
+export function ProjectDetailView({ project, tab }: { project: ProjectDetail; tab: string }) {
+  return (
+    <div className="grid gap-5">
+      <div className="flex items-center gap-1.5 text-[13.5px]">
+        <Link href="/projects" className="text-ink-2 hover:text-ink">Projects</Link>
+        <ArrowRight className="size-[13px] text-ink-muted" />
+        <span className="text-ink">{project.name}</span>
+      </div>
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1">
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-[32px] font-semibold leading-tight text-ink">{project.name}</h1>
+            <StatusPill status={project.status} tone={statusTone(project.status)} />
+          </div>
+          <p className="text-sm text-ink-2">{project.description}</p>
+        </div>
+        <Button variant="secondary" className="h-9 gap-2 px-3.5">
+          <Pencil className="size-4" />
+          Edit
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-lg bg-surface px-5 py-4">
+        <Meta label="Client" value={project.client} />
+        <Meta label="Project manager" value={project.manager} extra="Approves time sheets" />
+        <Meta label="Deadline" value={project.deadline} extra={project.weeksLeft} />
+        <span className="flex-1" />
+        <div className="flex items-center gap-1.5">
+          {project.team.map((m) => (
+            <Avatar key={m.initials + m.tone} initials={m.initials} tone={m.tone} size={28} />
+          ))}
+          <span className="pl-1 font-mono text-[11.5px] text-ink-muted">+2 · 5 members</span>
+        </div>
+        <div className="grid w-[220px] gap-1.5">
+          <div className="flex items-center gap-3">
+            <Progress pct={project.progress} className="h-2 w-[120px]" />
+            <span className="text-[13px] text-ink">{project.progress}% complete</span>
+          </div>
+          <span className="pl-[132px] font-mono text-[10.5px] text-ink-muted">
+            {project.tasksDone} of {project.tasksTotal} tasks
+          </span>
+        </div>
+      </div>
+      <ProjectTabs projectId={project.id} tab={tab} />
+      {tab === "overview" && (
+        <>
+          <div className="grid gap-3 rounded-lg bg-surface p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-medium text-ink">Timeline</h3>
+              <span className="font-mono text-[11px] text-ink-muted">{project.range}</span>
+            </div>
+            <Timeline milestones={project.milestones} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <ContributorsCard contributors={project.contributors} />
+            <ApprovalsCard
+              status={project.approvalsStatus}
+              chain={project.approvalChain}
+              current={project.approvalCurrent}
+              requests={project.approvalRequests}
+            />
+          </div>
+        </>
+      )}
+      {tab === "team" && <ContributorsCard contributors={project.contributors} />}
+      {tab === "tasks" && (
+        <>
+          <div className="flex items-center justify-between">
+            <div className="grid gap-1">
+              <h2 className="font-heading text-[22px] font-semibold text-ink">Task board</h2>
+              <p className="text-[13px] text-ink-2">
+                PIC (person in charge) and team size per card — drag between columns to update progress.
+              </p>
+            </div>
+            <Button className="h-9 gap-2 px-3.5">
+              <Plus className="size-4" />
+              New Task
+            </Button>
+          </div>
+          <TaskBoard tasks={tasks} />
+        </>
+      )}
+      {tab === "approvals" && (
+        <ApprovalsCard
+          status={project.approvalsStatus}
+          chain={project.approvalChain}
+          current={project.approvalCurrent}
+          requests={project.approvalRequests}
+        />
+      )}
+    </div>
+  );
+}
+
+function Meta({ label, value, extra }: { label: string; value: string; extra?: string }) {
+  return (
+    <div className="grid gap-0.5">
+      <span className="font-mono text-[10.5px] uppercase tracking-wide text-ink-muted">{label}</span>
+      <span className="text-sm text-ink">{value}</span>
+      {extra && <span className="text-xs text-ink-2">{extra}</span>}
+    </div>
+  );
+}

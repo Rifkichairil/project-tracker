@@ -1,0 +1,63 @@
+import { ChevronDown, Users } from "lucide-react";
+import type { ColumnId, Task } from "@/types";
+import { Avatar } from "@/components/avatar";
+import { cn } from "@/lib/utils";
+
+export const COLUMNS: { id: ColumnId; name: string }[] = [
+  { id: "backlog", name: "Backlog" },
+  { id: "todo", name: "To do" },
+  { id: "in-progress", name: "In progress" },
+  { id: "done", name: "Done" },
+];
+
+const PRIO: Record<Task["priority"], string> = {
+  High: "bg-danger-soft text-danger",
+  Medium: "bg-well text-ink-2",
+  Low: "bg-sage-soft text-sage",
+};
+
+function TaskCard({ task }: { task: Task }) {
+  return (
+    <div className="grid gap-3 rounded-lg bg-surface p-4 ring-1 ring-line">
+      <p className="text-[13px] leading-snug text-ink">{task.title}</p>
+      <div className="flex items-center justify-between">
+        <span className={cn("rounded-pill px-2 py-0.5 text-[9.5px] font-medium", PRIO[task.priority])}>{task.priority}</span>
+        <span className="font-mono text-[10.5px] text-ink-muted">{task.due}</span>
+      </div>
+      <div className="h-px w-full bg-line" />
+      <div className="flex items-center gap-2">
+        <Avatar initials={task.picRef.initials} tone={task.picRef.tone} size={20} />
+        <span className="text-[11.5px] text-ink">{task.pic}</span>
+        <span className="rounded-pill bg-well px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-ink-muted">PIC</span>
+        <span className="flex-1" />
+        <Users className="size-3 text-ink-2" />
+        <span className="font-mono text-[10.5px] text-ink-2">{task.teamSize} members</span>
+      </div>
+    </div>
+  );
+}
+
+export function TaskBoard({ tasks }: { tasks: Task[] }) {
+  return (
+    <div className="grid grid-cols-4 items-start gap-4">
+      {COLUMNS.map((col) => {
+        const colTasks = tasks.filter((t) => t.column === col.id);
+        return (
+          <div key={col.id} className="grid content-start gap-2 rounded-lg bg-surface p-3">
+            <div className="flex items-center gap-2 px-1 py-1">
+              <span className="text-[13.5px] font-medium text-ink">{col.name}</span>
+              <span className="flex size-5 items-center justify-center rounded-full bg-well font-mono text-[10.5px] text-ink-2">
+                {colTasks.length}
+              </span>
+              <span className="flex-1" />
+              <ChevronDown className="size-[13px] text-ink-muted" />
+            </div>
+            {colTasks.map((t) => (
+              <TaskCard key={t.id} task={t} />
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
