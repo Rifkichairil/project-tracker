@@ -51,6 +51,7 @@
   --color-sage-soft: var(--sage-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
   --color-tone-slate: var(--tone-slate);
   --color-tone-slate-ink: var(--tone-slate-ink);
   --color-tone-neutral: var(--tone-neutral);
@@ -84,6 +85,7 @@
   --sage-soft: #e0e9de;
   --danger: #b23f2a;
   --danger-soft: #f3dcd5;
+  --on-danger: #fff7f3;
   --tone-slate: #dce4ea;
   --tone-slate-ink: #5b7488;
   --tone-neutral: #e3d8c8;
@@ -136,6 +138,7 @@
   --sage-soft: #263528;
   --danger: #e08a74;
   --danger-soft: #3d241c;
+  --on-danger: #2b120b;
   --tone-slate: #2a3640;
   --tone-slate-ink: #9db4c5;
   --tone-neutral: #3a322a;
