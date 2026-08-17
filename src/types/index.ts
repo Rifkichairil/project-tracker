@@ -3,3 +3,117 @@ export interface DashboardStat {
   value: string;
   change: string;
 }
+
+export type AvatarTone = "accent" | "sage" | "slate" | "danger" | "neutral";
+
+export interface AvatarRef {
+  initials: string;
+  tone: AvatarTone;
+}
+
+export type EntryStatus = "Submitted" | "Approved" | "Draft";
+
+export interface Entry {
+  id: string;
+  date: string;          // "Mon, Oct 14"
+  project: string;
+  description: string;
+  hours: string;         // "8.0 h"
+  span: string;          // "09:00 – 17:00"
+  status: EntryStatus;
+}
+
+export type Role = "Admin" | "Manager" | "Member";
+export type EmployeeStatus = "Active" | "Invited" | "Suspended";
+
+export interface Employee extends AvatarRef {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  status: EmployeeStatus;
+  lastActive: string;    // "Today", "Yesterday", "—", …
+}
+
+export type ProjectStatus = "On track" | "At risk" | "On hold" | "Planned";
+
+export interface Project {
+  id: string;            // URL slug, e.g. "website-refresh"
+  name: string;          // "Website refresh"
+  client: string;        // "Acme Studio"
+  fullTitle: string;     // "Acme Studio — Website refresh"
+  dates: string;         // "Oct 14 – Dec 20"
+  progress: number;      // 0–100
+  team: AvatarRef[];
+  teamMore: string;      // "+2"
+  status: ProjectStatus;
+}
+
+export type MilestoneState = "done" | "current" | "upcoming";
+
+export interface Milestone {
+  name: string;
+  date: string;
+  state: MilestoneState;
+}
+
+export interface Contributor extends AvatarRef {
+  name: string;
+  role: string;
+  hours: string;         // "38.5 h"
+}
+
+export type ApprovalState = "pending" | "approved";
+
+export interface ApprovalRequest {
+  id: string;
+  title: string;         // "Time sheet · Week 42"
+  sub: string;           // "Jonas Weber · submitted Oct 19"
+  hours: string;
+  state: ApprovalState;
+}
+
+export interface ProjectDetail extends Project {
+  description: string;
+  manager: string;
+  deadline: string;      // "Dec 20, 2024"
+  weeksLeft: string;     // "6 weeks left"
+  tasksDone: number;
+  tasksTotal: number;
+  range: string;         // "Oct 14 – Dec 20, 2024 · 10 weeks"
+  milestones: Milestone[];
+  contributors: Contributor[];
+  approvalsStatus: string;          // "Awaiting manager review"
+  approvalChain: string[];          // ["Submitted","Coordinator","Manager","Archived"]
+  approvalCurrent: number;          // index of current step
+  approvalRequests: ApprovalRequest[];
+}
+
+export type TaskPriority = "High" | "Medium" | "Low";
+export type ColumnId = "backlog" | "todo" | "in-progress" | "done";
+
+export interface Task {
+  id: string;            // "tsk-104"
+  title: string;
+  priority: TaskPriority;
+  due: string;           // "Due Nov 18"
+  pic: string;           // "Jonas W."
+  picRef: AvatarRef;
+  teamSize: number;      // 2 → "2 members"
+  column: ColumnId;
+}
+
+export interface Comment extends AvatarRef {
+  author: string;
+  time: string;          // "2 h ago"
+  text: string;
+}
+
+export interface TaskDetail extends Task {
+  status: string;        // "In progress"
+  created: string;       // "Nov 12"
+  dueFull: string;       // "Nov 18, 2024"
+  description: string;
+  comments: Comment[];
+  team: { ref: AvatarRef; name: string; role: string; isPic: boolean; selected: boolean }[];
+}
