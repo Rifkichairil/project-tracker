@@ -4,16 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { Brand } from "@/components/brand";
+import { Field, WellInput } from "@/components/field";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export function SignUpForm() {
   const router = useRouter();
@@ -38,60 +31,39 @@ export function SignUpForm() {
   }
 
   return (
-    <div className="flex min-h-svh items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-2xl">Create an account</CardTitle>
-          <CardDescription>
-            Enter your details below to create your ds-tracker account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="name">Name</Label>
-              <Input
-                id="name"
-                placeholder="John Doe"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="m@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" disabled={loading}>
-              {loading ? "Signing up..." : "Sign up"}
+    <div className="flex min-h-svh items-center justify-center p-6">
+      <div className="grid w-full max-w-[400px] gap-8">
+        <div className="justify-self-center">
+          <Brand size="sm" />
+        </div>
+        <div className="grid gap-6 rounded-lg bg-surface p-7">
+          <div className="grid gap-1.5">
+            <h1 className="font-heading text-[30px] font-semibold text-ink">Create your account</h1>
+            <p className="text-sm text-ink-2">Start tracking time with your team.</p>
+          </div>
+          <form onSubmit={handleSubmit} className="grid gap-5">
+            <Field label="Name">
+              <WellInput value={name} onChange={(e) => setName(e.target.value)} required />
+            </Field>
+            <Field label="Email">
+              <WellInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </Field>
+            <Field label="Password" hint="min 8 characters">
+              <WellInput type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            </Field>
+            {error && <p className="text-sm text-danger">{error}</p>}
+            <Button type="submit" disabled={loading} className="h-10 w-full">
+              {loading ? "Creating account…" : "Create account"}
             </Button>
           </form>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link href="/sign-in" className="underline underline-offset-4">
-              Sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
+        </div>
+        <p className="text-center text-[13.5px] text-ink-2">
+          Already have an account?{" "}
+          <Link href="/sign-in" className="text-accent-strong hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

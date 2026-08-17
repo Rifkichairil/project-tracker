@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { Deco } from "@/components/deco";
 
 export default async function AuthLayout({
   children,
@@ -11,5 +12,10 @@ export default async function AuthLayout({
   if (session) {
     redirect("/dashboard");
   }
-  return children;
+  return (
+    <div className="relative min-h-svh bg-bg">
+      <Deco />
+      <div className="relative z-10">{children}</div>
+    </div>
+  );
 }
