@@ -101,7 +101,6 @@
   --secondary-foreground: var(--ink);
   --muted: var(--well);
   --muted-foreground: var(--ink-2);
-  --accent: var(--accent-soft);
   --accent-foreground: var(--accent);
   --destructive: var(--danger);
   --border: var(--line);
@@ -154,7 +153,6 @@
   --secondary-foreground: var(--ink);
   --muted: var(--well);
   --muted-foreground: var(--ink-2);
-  --accent: var(--accent-soft);
   --accent-foreground: var(--accent);
   --destructive: var(--danger);
   --border: var(--line);
