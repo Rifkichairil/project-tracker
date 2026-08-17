@@ -88,6 +88,38 @@
   --tone-slate-ink: #5b7488;
   --tone-neutral: #e3d8c8;
   --tone-neutral-ink: #7a6a55;
+  /* shadcn raw-variable aliases (resolved via the Tempo tokens above) */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--well);
+  --secondary-foreground: var(--ink);
+  --muted: var(--well);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--accent-soft);
+  --accent-foreground: var(--accent);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--accent);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--on-accent);
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: var(--accent);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--accent);
+  --chart-1: var(--accent);
+  --chart-2: var(--sage);
+  --chart-3: var(--danger);
+  --chart-4: var(--ink-muted);
+  --chart-5: var(--ink-2);
 }
 
 .dark {
@@ -109,6 +141,38 @@
   --tone-slate-ink: #9db4c5;
   --tone-neutral: #3a322a;
   --tone-neutral-ink: #c4b39c;
+  /* shadcn raw-variable aliases (resolved via the Tempo tokens above) */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--well);
+  --secondary-foreground: var(--ink);
+  --muted: var(--well);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--accent-soft);
+  --accent-foreground: var(--accent);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--accent);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--on-accent);
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: var(--accent);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--accent);
+  --chart-1: var(--accent);
+  --chart-2: var(--sage);
+  --chart-3: var(--danger);
+  --chart-4: var(--ink-muted);
+  --chart-5: var(--ink-2);
 }
 
 @layer base {
