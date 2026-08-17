@@ -65,12 +65,14 @@ Fonts: **Newsreader** (headings, serif), **Geist** (body), **Geist Mono** (upper
 ## Routes
 
 ```
+setup/                  # OUTSIDE route groups: (auth)/layout redirects signed-in users;
+  layout.tsx            #   these are UI-only screens and must stay viewable for demos
+  page.tsx              # 09 · Set up account (UI-only: stepper, 6-digit code, passwords)
+  ready/page.tsx        # 10 · Account ready (UI-only)
 (auth)/
   layout.tsx            # bg + shared deco (Deco Sun / Deco Dust), no app chrome
   sign-in/page.tsx      # redesigned to 01 · Sign in
   sign-up/page.tsx      # kept flow, restyled to Tempo
-  setup/page.tsx        # 09 · Set up account (UI-only: stepper, 6-digit code, passwords)
-  setup/ready/page.tsx  # 10 · Account ready (UI-only)
 (dashboard)/
   layout.tsx            # AppShell (Tempo sidebar + top bar), auth-protected as today
   dashboard/page.tsx    # 02 · Time sheets (replaces stat-card overview)
