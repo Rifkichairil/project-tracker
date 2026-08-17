@@ -42,7 +42,7 @@ ds-tracker/
 │   │   ├── api/auth/[...all]/route.ts   # Better Auth handler
 │   │   ├── globals.css
 │   │   ├── layout.tsx            # root layout (html, body, fonts)
-│   │   └── page.tsx              # landing → redirects to /sign-in or /dashboard
+│   │   └── page.tsx              # landing → /dashboard when signed in, /sign-in otherwise
 │   ├── components/
 │   │   ├── ui/                   # shadcn/ui primitives
 │   │   ├── dashboard/            # app-specific: sidebar, header, stat cards
