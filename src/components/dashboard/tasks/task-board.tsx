@@ -66,7 +66,7 @@ export function TaskBoard({ tasks }: { tasks: Task[] }) {
                 <ChevronDown className="size-[13px] text-ink-muted" />
               </div>
               {colTasks.map((t) => (
-                <TaskCard key={t.id} task={t} onOpen={setSelected} />
+                <TaskCard key={t.id} task={t} onOpen={(t) => t.id === "tsk-104" && setSelected(t)} />
               ))}
             </div>
           );

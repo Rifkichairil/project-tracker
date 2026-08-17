@@ -1,3 +1,4 @@
+import { useId, cloneElement } from "react";
 import { cn } from "@/lib/utils";
 
 export function Field({
@@ -11,13 +12,14 @@ export function Field({
   className?: string;
   children: React.ReactNode;
 }) {
+  const id = useId();
   return (
     <div className={cn("grid gap-1.5", className)}>
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">{label}</span>
+        <label htmlFor={id} className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">{label}</label>
         {hint && <span className="font-mono text-[11px] text-ink-muted">{hint}</span>}
       </div>
-      {children}
+      {cloneElement(children as React.ReactElement<{ id?: string }>, { id })}
     </div>
   );
 }

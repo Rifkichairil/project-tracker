@@ -52,6 +52,7 @@ export function EmployeesView() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search employees"
             placeholder="Search employees…"
             className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
           />

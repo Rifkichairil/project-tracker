@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Bell,
   Briefcase,
@@ -76,6 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex h-10 w-80 items-center gap-2.5 rounded-md bg-well px-3">
             <Search className="size-4 shrink-0 text-ink-muted" />
             <input
+              aria-label="Search entries"
               placeholder="Search entries…"
               className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />

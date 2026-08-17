@@ -44,6 +44,7 @@ export function ProjectsView() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search projects"
             placeholder="Search projects…"
             className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
           />

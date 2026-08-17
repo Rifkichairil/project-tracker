@@ -44,7 +44,7 @@ export function TaskDetailDialog({
             <div className="grid gap-1">
               <h2 className="font-heading text-[25px] font-semibold text-ink">{task.title}</h2>
               <span className="font-mono text-[11.5px] text-ink-muted">
-                TSK-104 · {task.status} · created Nov {task.created}
+                TSK-104 · {task.status} · created {task.created}
               </span>
             </div>
             <div className="grid gap-1.5">
