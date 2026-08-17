@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="px-4 py-4">
           <Brand />
         </div>
-        <nav className="grid flex-1 content-start gap-4 overflow-y-auto px-3 pb-4">
+        <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4">
           <Section caption="Menu">
             {MENU.map((item) => (
               <NavLink key={item.label} {...item} />
