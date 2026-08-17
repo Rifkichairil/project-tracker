@@ -1,7 +1,13 @@
+"use client";
+
+import { useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
 import type { ColumnId, Task } from "@/types";
+import { taskDetail } from "@/data/tasks";
 import { Avatar } from "@/components/avatar";
 import { cn } from "@/lib/utils";
+import { TaskDetailDialog } from "./task-detail-dialog";
+import { EditTaskDialog } from "./edit-task-dialog";
 
 export const COLUMNS: { id: ColumnId; name: string }[] = [
   { id: "backlog", name: "Backlog" },
@@ -16,9 +22,13 @@ const PRIO: Record<Task["priority"], string> = {
   Low: "bg-sage-soft text-sage",
 };
 
-function TaskCard({ task }: { task: Task }) {
+function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
   return (
-    <div className="grid gap-3 rounded-lg bg-surface p-4 ring-1 ring-line">
+    <button
+      type="button"
+      onClick={() => onOpen(task)}
+      className="grid gap-3 rounded-lg bg-surface p-4 text-left ring-1 ring-line transition-shadow hover:ring-accent-strong/40"
+    >
       <p className="text-[13px] leading-snug text-ink">{task.title}</p>
       <div className="flex items-center justify-between">
         <span className={cn("rounded-pill px-2 py-0.5 text-[9.5px] font-medium", PRIO[task.priority])}>{task.priority}</span>
@@ -33,31 +43,46 @@ function TaskCard({ task }: { task: Task }) {
         <Users className="size-3 text-ink-2" />
         <span className="font-mono text-[10.5px] text-ink-2">{task.teamSize} members</span>
       </div>
-    </div>
+    </button>
   );
 }
 
 export function TaskBoard({ tasks }: { tasks: Task[] }) {
+  const [selected, setSelected] = useState<Task | null>(null);
+  const [editing, setEditing] = useState(false);
   return (
-    <div className="grid grid-cols-4 items-start gap-4">
-      {COLUMNS.map((col) => {
-        const colTasks = tasks.filter((t) => t.column === col.id);
-        return (
-          <div key={col.id} className="grid content-start gap-2 rounded-lg bg-surface p-3">
-            <div className="flex items-center gap-2 px-1 py-1">
-              <span className="text-[13.5px] font-medium text-ink">{col.name}</span>
-              <span className="flex size-5 items-center justify-center rounded-full bg-well font-mono text-[10.5px] text-ink-2">
-                {colTasks.length}
-              </span>
-              <span className="flex-1" />
-              <ChevronDown className="size-[13px] text-ink-muted" />
+    <>
+      <div className="grid grid-cols-4 items-start gap-4">
+        {COLUMNS.map((col) => {
+          const colTasks = tasks.filter((t) => t.column === col.id);
+          return (
+            <div key={col.id} className="grid content-start gap-2 rounded-lg bg-surface p-3">
+              <div className="flex items-center gap-2 px-1 py-1">
+                <span className="text-[13.5px] font-medium text-ink">{col.name}</span>
+                <span className="flex size-5 items-center justify-center rounded-full bg-well font-mono text-[10.5px] text-ink-2">
+                  {colTasks.length}
+                </span>
+                <span className="flex-1" />
+                <ChevronDown className="size-[13px] text-ink-muted" />
+              </div>
+              {colTasks.map((t) => (
+                <TaskCard key={t.id} task={t} onOpen={setSelected} />
+              ))}
             </div>
-            {colTasks.map((t) => (
-              <TaskCard key={t.id} task={t} />
-            ))}
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+      <TaskDetailDialog
+        open={selected !== null}
+        onOpenChange={(open) => !open && setSelected(null)}
+        task={selected ? taskDetail : null}
+        onEdit={() => setEditing(true)}
+      />
+      <EditTaskDialog
+        open={editing}
+        onOpenChange={setEditing}
+        task={taskDetail}
+      />
+    </>
   );
 }
