@@ -1,22 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Download, Funnel, Plus } from "lucide-react";
-import { entries, weekSummary } from "@/data/entries";
+import { entries, summarize, weekSummary } from "@/data/entries";
 import type { Entry } from "@/types";
 import { PageHeader } from "@/components/page-header";
 import { WeekChart } from "@/components/week-chart";
 import { Button } from "@/components/ui/button";
 import { EntriesTable } from "./entries-table";
-import { NewEntryDialog } from "./new-entry-dialog";
+import { EntryDialog } from "./entry-dialog";
 import { DeleteEntryDialog } from "./delete-entry-dialog";
 
 const PERIODS = ["October 7 – 13, 2024", "October 14 – 20, 2024", "October 21 – 27, 2024"];
 
 export function TimeSheetsView() {
   const [periodIndex, setPeriodIndex] = useState(1);
+  const [rows, setRows] = useState<Entry[]>(entries);
   const [entryOpen, setEntryOpen] = useState(false);
+  const [editing, setEditing] = useState<Entry | null>(null);
   const [deleting, setDeleting] = useState<Entry | null>(null);
+
+  const summary = useMemo(() => summarize(rows), [rows]);
+
+  const saveEntry = (e: Entry) => {
+    setRows((prev) => {
+      const i = prev.findIndex((x) => x.id === e.id);
+      if (i === -1) return [e, ...prev]; // new entry — prepend
+      const next = [...prev];
+      next[i] = e;
+      return next;
+    });
+  };
 
   return (
     <div className="grid gap-5">
@@ -78,17 +92,37 @@ export function TimeSheetsView() {
       <div className="flex items-center justify-between gap-6 rounded-lg bg-surface p-5">
         <div className="grid w-[200px] shrink-0 gap-1.5">
           <span className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">{weekSummary.caption}</span>
-          <span className="font-heading text-[38px] font-semibold leading-none text-ink">{weekSummary.total}</span>
-          <span className="text-[13.5px] text-ink-2">{weekSummary.sub}</span>
+          <span className="font-heading text-[38px] font-semibold leading-none text-ink">{summary.total}</span>
+          <span className="text-[13.5px] text-ink-2">{summary.sub}</span>
         </div>
-        <WeekChart hours={weekSummary.hours} />
+        <WeekChart hours={summary.hours} />
       </div>
       <EntriesTable
-        entries={entries}
-        onDelete={(id) => setDeleting(entries.find((e) => e.id === id) ?? null)}
+        entries={rows}
+        onEdit={setEditing}
+        onDelete={(id) => setDeleting(rows.find((e) => e.id === id) ?? null)}
       />
-      <NewEntryDialog open={entryOpen} onOpenChange={setEntryOpen} />
-      <DeleteEntryDialog entry={deleting} onOpenChange={(open) => !open && setDeleting(null)} />
+      <EntryDialog
+        key={editing?.id ?? "new"}
+        entry={editing}
+        open={entryOpen || editing !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEntryOpen(false);
+            setEditing(null);
+          }
+        }}
+        onSave={saveEntry}
+      />
+      <DeleteEntryDialog
+        entry={deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        onConfirm={() => {
+          if (!deleting) return;
+          setRows((prev) => prev.filter((r) => r.id !== deleting.id));
+          setDeleting(null);
+        }}
+      />
     </div>
   );
 }

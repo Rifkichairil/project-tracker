@@ -21,7 +21,7 @@ export function Modal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[90vh] max-w-none sm:max-w-none gap-0 overflow-y-auto rounded-lg border-0 bg-surface p-0 text-ink shadow-2xl"
+        className="max-h-[90vh] w-fit gap-0 overflow-y-auto rounded-lg border-0 bg-surface p-0 text-ink shadow-2xl sm:max-w-none"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>Dialog</DialogTitle>

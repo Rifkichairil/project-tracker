@@ -2,15 +2,18 @@
 
 import { AlertTriangle } from "lucide-react";
 import type { Entry } from "@/types";
+import { formatEntryDate } from "@/data/entries";
 import { Modal, ModalFooter } from "@/components/modal";
 import { Button } from "@/components/ui/button";
 
 export function DeleteEntryDialog({
   entry,
   onOpenChange,
+  onConfirm,
 }: {
   entry: Entry | null;
   onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
 }) {
   return (
     <Modal open={entry !== null} onOpenChange={onOpenChange}>
@@ -29,7 +32,7 @@ export function DeleteEntryDialog({
             <div className="grid w-full gap-0.5 rounded-md bg-well px-4 py-3 text-left">
               <span className="text-sm text-ink">{entry.project}</span>
               <span className="font-mono text-[11.5px] text-ink-muted">
-                {entry.date} · {entry.span} · {entry.hours}
+                {formatEntryDate(entry.date)} · {entry.span} · {entry.hours}
               </span>
             </div>
           </div>
@@ -38,7 +41,7 @@ export function DeleteEntryDialog({
               Cancel
             </Button>
             <span className="flex-1" />
-            <Button className="h-9 bg-danger px-4 text-on-danger hover:bg-danger/85" onClick={() => onOpenChange(false)}>
+            <Button className="h-9 bg-danger px-4 text-on-danger hover:bg-danger/85" onClick={onConfirm}>
               Delete Entry
             </Button>
           </ModalFooter>
