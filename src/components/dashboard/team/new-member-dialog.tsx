@@ -6,7 +6,7 @@ import { Field, WellInput } from "@/components/field";
 import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
 import { Button } from "@/components/ui/button";
 
-export function NewEmployeeDialog({
+export function NewMemberDialog({
   open,
   onOpenChange,
   onInvite,
@@ -21,7 +21,7 @@ export function NewEmployeeDialog({
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       <div className="w-[560px] max-w-full">
-        <ModalHeader title="New employee" onClose={() => onOpenChange(false)} />
+        <ModalHeader title="Add member" onClose={() => onOpenChange(false)} />
         <div className="grid gap-5 px-6 pb-6">
           <p className="text-[13.5px] text-ink-2">
             Add a team member — they&apos;ll receive an invite email with a setup code.
@@ -65,7 +65,7 @@ export function NewEmployeeDialog({
             }}
           >
             <Send className="size-4" />
-            Invite employee
+            Invite member
           </Button>
         </ModalFooter>
       </div>

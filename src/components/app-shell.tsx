@@ -7,7 +7,6 @@ import {
   ChartColumn,
   FileText,
   Folder,
-  IdCard,
   Search,
   Settings,
   Users,
@@ -21,13 +20,12 @@ const MENU = [
   { href: "/dashboard", icon: CalendarCheck, label: "Time sheets" },
   { href: "/projects", icon: Folder, label: "Projects" },
   { href: "#", icon: ChartColumn, label: "Reports", disabled: true },
-  { href: "#", icon: Users, label: "Team", disabled: true },
+  { href: "/team", icon: Users, label: "Team" },
 ];
 const WORKSPACE = [
   { href: "#", icon: Briefcase, label: "Clients", disabled: true },
   { href: "#", icon: FileText, label: "Invoices", disabled: true },
 ];
-const ADMIN = [{ href: "/employees", icon: IdCard, label: "Employees" }];
 
 function Section({ caption, children }: { caption: string; children: React.ReactNode }) {
   return (
@@ -55,11 +53,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Section>
           <Section caption="Workspace">
             {WORKSPACE.map((item) => (
-              <NavLink key={item.label} {...item} />
-            ))}
-          </Section>
-          <Section caption="Admin">
-            {ADMIN.map((item) => (
               <NavLink key={item.label} {...item} />
             ))}
           </Section>

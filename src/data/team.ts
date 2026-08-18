@@ -1,6 +1,6 @@
-import type { Employee } from "@/types";
+import type { Member } from "@/types";
 
-export const employees: Employee[] = [
+export const teamMembers: Member[] = [
   { id: "ada", name: "Ada Monroe", email: "ada@studio.co", role: "Admin", status: "Active", lastActive: "Today", initials: "AM", tone: "accent" },
   { id: "jonas", name: "Jonas Weber", email: "jonas@studio.co", role: "Manager", status: "Active", lastActive: "Yesterday", initials: "JW", tone: "sage" },
   { id: "priya", name: "Priya Nair", email: "priya@studio.co", role: "Member", status: "Active", lastActive: "2 days ago", initials: "PN", tone: "slate" },

@@ -2,15 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { ArrowUpDown, ChevronDown, Download, Plus, Search } from "lucide-react";
-import { employees } from "@/data/employees";
+import { teamMembers } from "@/data/team";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { EmployeesTable } from "./employees-table";
-import { NewEmployeeDialog } from "./new-employee-dialog";
-import { EditEmployeeDialog } from "./edit-employee-dialog";
+import { TeamTable } from "./team-table";
+import { NewMemberDialog } from "./new-member-dialog";
+import { EditMemberDialog } from "./edit-member-dialog";
 import { InviteSentDialog } from "./invite-sent-dialog";
 
-export function EmployeesView() {
+export function TeamView() {
   const [query, setQuery] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -22,16 +22,16 @@ export function EmployeesView() {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return employees;
-    return employees.filter(
-      (e) => e.name.toLowerCase().includes(q) || e.email.toLowerCase().includes(q) || e.role.toLowerCase().includes(q),
+    if (!q) return teamMembers;
+    return teamMembers.filter(
+      (m) => m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || m.role.toLowerCase().includes(q),
     );
   }, [query]);
 
   return (
     <div className="grid gap-5">
       <PageHeader
-        title="Employees"
+        title="Team"
         subtitle="Manage your team — roles control what each member can access."
         actions={
           <>
@@ -41,7 +41,7 @@ export function EmployeesView() {
             </Button>
             <Button className="h-9 gap-2 px-3.5" onClick={() => setNewOpen(true)}>
               <Plus className="size-4" />
-              New Employee
+              New member
             </Button>
           </>
         }
@@ -52,8 +52,8 @@ export function EmployeesView() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search employees"
-            placeholder="Search employees…"
+            aria-label="Search team"
+            placeholder="Search team…"
             className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
           />
         </div>
@@ -66,13 +66,13 @@ export function EmployeesView() {
           <ChevronDown className="size-[13px] text-ink-muted" />
         </Button>
       </div>
-      <EmployeesTable employees={visible} onEdit={() => setEditOpen(true)} />
-      <NewEmployeeDialog
+      <TeamTable teamMembers={visible} onEdit={() => setEditOpen(true)} />
+      <NewMemberDialog
         open={newOpen}
         onOpenChange={setNewOpen}
         onInvite={(name, email) => setInvite({ open: true, name, email })}
       />
-      <EditEmployeeDialog open={editOpen} onOpenChange={setEditOpen} />
+      <EditMemberDialog open={editOpen} onOpenChange={setEditOpen} />
       <InviteSentDialog
         open={invite.open}
         onOpenChange={(open) => setInvite((s) => ({ ...s, open }))}

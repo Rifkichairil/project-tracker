@@ -24,14 +24,14 @@ export interface Entry {
 }
 
 export type Role = "Admin" | "Manager" | "Member";
-export type EmployeeStatus = "Active" | "Invited" | "Suspended";
+export type MemberStatus = "Active" | "Invited" | "Suspended";
 
-export interface Employee extends AvatarRef {
+export interface Member extends AvatarRef {
   id: string;
   name: string;
   email: string;
   role: Role;
-  status: EmployeeStatus;
+  status: MemberStatus;
   lastActive: string;    // "Today", "Yesterday", "—", …
 }
 

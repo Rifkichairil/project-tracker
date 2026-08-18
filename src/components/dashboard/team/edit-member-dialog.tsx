@@ -11,7 +11,7 @@ const ROLES = [
   { name: "Member", desc: "Log and view own time" },
 ];
 
-export function EditEmployeeDialog({
+export function EditMemberDialog({
   open,
   onOpenChange,
 }: {
@@ -21,7 +21,7 @@ export function EditEmployeeDialog({
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       <div className="w-[560px] max-w-full">
-        <ModalHeader title="Edit employee" onClose={() => onOpenChange(false)} />
+        <ModalHeader title="Edit member" onClose={() => onOpenChange(false)} />
         <div className="grid gap-5 px-6 pb-6">
           <p className="text-[13.5px] text-ink-2">Update details and access for this team member.</p>
           <div className="flex gap-4">
