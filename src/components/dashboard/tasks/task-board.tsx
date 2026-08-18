@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
 import type { ColumnId, Task } from "@/types";
-import { taskDetail } from "@/data/tasks";
+import { taskDetails } from "@/data/tasks";
 import { Avatar } from "@/components/avatar";
 import { cn } from "@/lib/utils";
 import { TaskDetailDialog } from "./task-detail-dialog";
@@ -48,7 +48,8 @@ function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }
 }
 
 export function TaskBoard({ tasks }: { tasks: Task[] }) {
-  const [selected, setSelected] = useState<Task | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   return (
     <>
@@ -66,22 +67,25 @@ export function TaskBoard({ tasks }: { tasks: Task[] }) {
                 <ChevronDown className="size-[13px] text-ink-muted" />
               </div>
               {colTasks.map((t) => (
-                <TaskCard key={t.id} task={t} onOpen={(t) => t.id === "tsk-104" && setSelected(t)} />
+                <TaskCard key={t.id} task={t} onOpen={(t) => setSelectedId(t.id)} />
               ))}
             </div>
           );
         })}
       </div>
       <TaskDetailDialog
-        open={selected !== null}
-        onOpenChange={(open) => !open && setSelected(null)}
-        task={selected ? taskDetail : null}
-        onEdit={() => setEditing(true)}
+        open={selectedId !== null}
+        onOpenChange={(open) => !open && setSelectedId(null)}
+        task={selectedId ? taskDetails[selectedId] ?? null : null}
+        onEdit={() => {
+          setEditId(selectedId);
+          setEditing(true);
+        }}
       />
       <EditTaskDialog
         open={editing}
         onOpenChange={setEditing}
-        task={taskDetail}
+        task={editId ? taskDetails[editId] ?? null : null}
       />
     </>
   );

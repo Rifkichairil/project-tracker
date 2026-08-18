@@ -23,6 +23,7 @@ export function TaskDetailDialog({
   task: TaskDetail | null;
   onEdit: () => void;
 }) {
+  const pic = (task?.team.find((m) => m.isPic) ?? task?.team[0])!;
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       {task && (
@@ -44,7 +45,7 @@ export function TaskDetailDialog({
             <div className="grid gap-1">
               <h2 className="font-heading text-[25px] font-semibold text-ink">{task.title}</h2>
               <span className="font-mono text-[11.5px] text-ink-muted">
-                TSK-104 · {task.status} · created {task.created}
+                {task.id.toUpperCase()} · {task.status} · created {task.created}
               </span>
             </div>
             <div className="grid gap-1.5">
@@ -65,10 +66,10 @@ export function TaskDetailDialog({
               <div className="grid gap-2 rounded-md bg-well p-3.5">
                 <span className="font-mono text-[10.5px] uppercase tracking-wide text-ink-muted">PIC · person in charge</span>
                 <div className="flex items-center gap-2.5">
-                  <Avatar initials={task.picRef.initials} tone={task.picRef.tone} size={26} />
+                  <Avatar initials={pic.ref.initials} tone={pic.ref.tone} size={26} />
                   <div className="grid">
-                    <span className="text-[13px] text-ink">Jonas Weber</span>
-                    <span className="font-mono text-[10.5px] text-ink-muted">Manager</span>
+                    <span className="text-[13px] text-ink">{pic.name}</span>
+                    <span className="font-mono text-[10.5px] text-ink-muted">{pic.role}</span>
                   </div>
                 </div>
               </div>

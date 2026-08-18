@@ -17,6 +17,7 @@ export function EditTaskDialog({
   onOpenChange: (open: boolean) => void;
   task: TaskDetail | null;
 }) {
+  const pic = (task?.team.find((m) => m.isPic) ?? task?.team[0])!;
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       {task && (
@@ -46,8 +47,8 @@ export function EditTaskDialog({
             <div className="flex gap-4">
               <Field label="PIC · person in charge" className="flex-1">
                 <div className="flex h-10 items-center gap-2.5 rounded-md bg-well px-3">
-                  <Avatar initials={task.picRef.initials} tone={task.picRef.tone} size={22} />
-                  <span className="truncate text-sm text-ink">Jonas Weber</span>
+                  <Avatar initials={pic.ref.initials} tone={pic.ref.tone} size={22} />
+                  <span className="truncate text-sm text-ink">{pic.name}</span>
                   <span className="flex-1" />
                   <ChevronDown className="size-[15px] text-ink-2" />
                 </div>
