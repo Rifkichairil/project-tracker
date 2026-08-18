@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { projectDetail } from "@/data/projects";
+import { projectDetails } from "@/data/projects";
 import { ProjectDetailView } from "@/components/dashboard/projects/project-detail-view";
 
 export default async function ProjectPage({
@@ -11,8 +11,9 @@ export default async function ProjectPage({
 }) {
   const { id } = await params;
   const { tab } = await searchParams;
-  if (id !== projectDetail.id) {
+  const project = projectDetails[id];
+  if (!project) {
     notFound();
   }
-  return <ProjectDetailView project={projectDetail} tab={tab ?? "overview"} />;
+  return <ProjectDetailView project={project} tab={tab ?? "overview"} />;
 }

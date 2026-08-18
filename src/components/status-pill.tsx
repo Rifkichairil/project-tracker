@@ -31,9 +31,9 @@ export function statusTone(status: string): Tone {
 export function StatusPill({ status, tone }: { status: string; tone: Tone }) {
   const t = TONES[tone];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-[11.5px] font-medium", t.wrap)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1", t.wrap)}>
       <span className={cn("size-1.5 rounded-full", t.dot)} />
-      <span className={t.text}>{status}</span>
+      <span className={cn("font-mono text-[11.5px] font-normal", t.text)}>{status}</span>
     </span>
   );
 }

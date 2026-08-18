@@ -15,10 +15,10 @@ import { TaskBoard } from "@/components/dashboard/tasks/task-board";
 export function ProjectDetailView({ project, tab }: { project: ProjectDetail; tab: string }) {
   return (
     <div className="grid gap-5">
-      <div className="flex items-center gap-1.5 text-[13.5px]">
+      <div className="flex items-center gap-2 text-[13.5px]">
         <Link href="/projects" className="text-ink-2 hover:text-ink">Projects</Link>
         <ArrowRight className="size-[13px] text-ink-muted" />
-        <span className="text-ink">{project.name}</span>
+        <span className="font-medium text-ink">{project.name}</span>
       </div>
       <div className="flex items-start justify-between gap-6">
         <div className="grid gap-1">
@@ -28,12 +28,12 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
           </div>
           <p className="text-sm text-ink-2">{project.description}</p>
         </div>
-        <Button variant="secondary" className="h-9 gap-2 px-3.5">
+        <Button variant="secondary" className="h-8 gap-1.5 px-3">
           <Pencil className="size-4" />
           Edit
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-lg bg-surface px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg bg-surface px-5 py-3.5">
         <Meta label="Client" value={project.client} />
         <Meta label="Project manager" value={project.manager} extra="Approves time sheets" />
         <Meta label="Deadline" value={project.deadline} extra={project.weeksLeft} />
@@ -47,7 +47,7 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
         <div className="grid w-[220px] gap-1.5">
           <div className="flex items-center gap-3">
             <Progress pct={project.progress} className="h-2 w-[120px]" />
-            <span className="text-[13px] text-ink">{project.progress}% complete</span>
+            <span className="text-[13px] font-medium text-ink">{project.progress}% complete</span>
           </div>
           <span className="pl-[132px] font-mono text-[10.5px] text-ink-muted">
             {project.tasksDone} of {project.tasksTotal} tasks
@@ -59,7 +59,7 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
         <>
           <div className="grid gap-3 rounded-lg bg-surface p-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-[15px] font-medium text-ink">Timeline</h3>
+              <h3 className="text-[15px] font-semibold text-ink">Timeline</h3>
               <span className="font-mono text-[11px] text-ink-muted">{project.range}</span>
             </div>
             <Timeline milestones={project.milestones} />
@@ -109,7 +109,7 @@ function Meta({ label, value, extra }: { label: string; value: string; extra?: s
   return (
     <div className="grid gap-0.5">
       <span className="font-mono text-[10.5px] uppercase tracking-wide text-ink-muted">{label}</span>
-      <span className="text-sm text-ink">{value}</span>
+      <span className="text-sm font-medium text-ink">{value}</span>
       {extra && <span className="text-xs text-ink-2">{extra}</span>}
     </div>
   );
