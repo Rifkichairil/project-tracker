@@ -1,10 +1,12 @@
+import { cn } from "@/lib/utils";
+
 export function DataTable({
   headers,
   footerLeft,
   footerRight,
   children,
 }: {
-  headers: React.ReactNode[];
+  headers: { label: React.ReactNode; className?: string }[];
   footerLeft: string;
   footerRight: string;
   children: React.ReactNode;
@@ -13,8 +15,8 @@ export function DataTable({
     <div className="overflow-hidden rounded-lg bg-surface">
       <div className="flex items-center gap-4 border-b border-line px-5 py-3">
         {headers.map((h, i) => (
-          <div key={i} className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">
-            {h}
+          <div key={i} className={cn("font-mono text-[11px] uppercase tracking-wide text-ink-muted", h.className)}>
+            {h.label}
           </div>
         ))}
       </div>

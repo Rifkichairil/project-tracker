@@ -24,11 +24,11 @@ export function ProjectsTable({ projects }: { projects: Project[] }) {
   return (
     <DataTable
       headers={[
-        <span key="p" className="min-w-0 flex-1">PROJECT</span>,
-        <span key="t" className={TIMELINE}>TIMELINE</span>,
-        <span key="m" className={TEAM}>TEAM</span>,
-        <span key="s" className={STATUS}>STATUS</span>,
-        <span key="a" className={ACTIONS} />,
+        { label: "PROJECT", className: "min-w-0 flex-1" },
+        { label: "TIMELINE", className: TIMELINE },
+        { label: "TEAM", className: TEAM },
+        { label: "STATUS", className: STATUS },
+        { label: "", className: ACTIONS },
       ]}
       footerLeft={`${projects.length} projects`}
       footerRight="3 on track · 1 at risk · 1 on hold"

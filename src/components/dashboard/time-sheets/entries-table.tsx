@@ -2,7 +2,7 @@
 
 import { Pencil, Trash2 } from "lucide-react";
 import type { Entry } from "@/types";
-import { weekSummary } from "@/data/entries";
+import { formatEntryDate } from "@/data/entries";
 import { DataTable } from "@/components/data-table";
 import { StatusPill, statusTone } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
@@ -16,26 +16,31 @@ const ACTIONS = "w-[88px] shrink-0";
 export function EntriesTable({
   entries,
   onDelete,
+  onEdit,
 }: {
   entries: Entry[];
   onDelete: (id: string) => void;
+  onEdit: (entry: Entry) => void;
 }) {
+  const total = entries.reduce((sum, e) => sum + (Number.parseFloat(e.hours) || 0), 0);
+  const totalLabel = `${Number.isInteger(total) ? total : total.toFixed(1)} h total`;
+
   return (
     <DataTable
       headers={[
-        <span key="d" className={DATE}>DATE</span>,
-        <span key="p" className={PROJECT}>PROJECT</span>,
-        <span key="x" className="min-w-0 flex-1">DESCRIPTION</span>,
-        <span key="h" className={HOURS}>HOURS</span>,
-        <span key="s" className={STATUS}>STATUS</span>,
-        <span key="a" className={ACTIONS} />,
+        { label: "DATE", className: DATE },
+        { label: "PROJECT", className: PROJECT },
+        { label: "DESCRIPTION", className: "min-w-0 flex-1" },
+        { label: "HOURS", className: HOURS },
+        { label: "STATUS", className: STATUS },
+        { label: "", className: ACTIONS },
       ]}
-      footerLeft={weekSummary.count}
-      footerRight={weekSummary.totalLabel}
+      footerLeft={`${entries.length} entries`}
+      footerRight={totalLabel}
     >
       {entries.map((e) => (
         <div key={e.id} className="flex items-center gap-4 px-5 py-3.5">
-          <span className={`${DATE} text-sm text-ink`}>{e.date}</span>
+          <span className={`${DATE} text-sm text-ink`}>{formatEntryDate(e.date)}</span>
           <span className={`${PROJECT} truncate text-sm text-ink`}>{e.project}</span>
           <span className="min-w-0 flex-1 truncate text-sm text-ink-2">{e.description}</span>
           <div className={`${HOURS} grid gap-0.5`}>
@@ -46,7 +51,13 @@ export function EntriesTable({
             <StatusPill status={e.status} tone={statusTone(e.status)} />
           </div>
           <div className={`${ACTIONS} flex items-center justify-end gap-1`}>
-            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-ink" aria-label="Edit entry">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-[30px] text-ink-muted hover:bg-well hover:text-ink"
+              aria-label={`Edit entry — ${e.description}`}
+              onClick={() => onEdit(e)}
+            >
               <Pencil className="size-[15px]" />
             </Button>
             <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-danger" aria-label="Delete entry" onClick={() => onDelete(e.id)}>
