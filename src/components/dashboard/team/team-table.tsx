@@ -13,7 +13,7 @@ const STATUS = "w-[120px] shrink-0";
 const LAST = "w-[130px] shrink-0";
 const ACTIONS = "w-[88px] shrink-0";
 
-export function TeamTable({ teamMembers, onEdit }: { teamMembers: Member[]; onEdit: () => void }) {
+export function TeamTable({ teamMembers, onEdit, onDelete }: { teamMembers: Member[]; onEdit: (member: Member) => void; onDelete: (member: Member) => void }) {
   return (
     <DataTable
       headers={[
@@ -40,10 +40,10 @@ export function TeamTable({ teamMembers, onEdit }: { teamMembers: Member[]; onEd
           </div>
           <span className={`${LAST} text-[12.5px] text-ink-2`}>{m.lastActive}</span>
           <div className={`${ACTIONS} flex items-center justify-end gap-1`}>
-            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-ink" aria-label="Edit member" onClick={onEdit}>
+            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-ink" aria-label="Edit member" onClick={() => onEdit(m)}>
               <Pencil className="size-[15px]" />
             </Button>
-            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-danger" aria-label="Delete member">
+            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-danger" aria-label="Delete member" onClick={() => onDelete(m)}>
               <Trash2 className="size-[15px]" />
             </Button>
           </div>

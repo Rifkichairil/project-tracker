@@ -1,10 +1,22 @@
 "use client";
 
-import { ChevronDown, KeyRound, Mail, Send } from "lucide-react";
 import { useState } from "react";
+import { Check, ChevronDown, KeyRound, Mail, Send } from "lucide-react";
+import { Select } from "radix-ui";
 import { Field, WellInput } from "@/components/field";
 import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { ROLES, type Role } from "@/types";
+
+const ROLE_DESCRIPTIONS: Record<Role, string> = {
+  Admin: "Full access · manage team & approvals",
+  Manager: "Approve entries · manage projects",
+  "Project manager": "Lead projects · review time",
+  Team: "Log and view own time",
+};
+
+const selectContentClass =
+  "z-50 rounded-md border border-line bg-surface p-1.5 text-ink shadow-2xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 
 export function NewMemberDialog({
   open,
@@ -15,8 +27,20 @@ export function NewMemberDialog({
   onOpenChange: (open: boolean) => void;
   onInvite: (name: string, email: string) => void;
 }) {
-  const [name, setName] = useState("Ada Monroe");
-  const [email, setEmail] = useState("ada@studio.co");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("Team");
+
+  // Blank the fields whenever the dialog opens.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) {
+      setName("");
+      setEmail("");
+      setRole("Team");
+    }
+  }
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
@@ -27,17 +51,42 @@ export function NewMemberDialog({
             Add a team member — they&apos;ll receive an invite email with a setup code.
           </p>
           <Field label="Full name">
-            <WellInput value={name} onChange={(e) => setName(e.target.value)} />
+            <WellInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ada Monroe" />
           </Field>
           <Field label="Email">
-            <WellInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <WellInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. ada@studio.co" />
           </Field>
           <div className="grid gap-1.5">
             <span className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">Role · controls login access</span>
-            <div className="flex h-10 items-center justify-between rounded-md bg-well px-3">
-              <span className="text-sm text-ink">Member</span>
-              <ChevronDown className="size-[15px] text-ink-2" />
-            </div>
+            <Select.Root value={role} onValueChange={(r) => setRole(r as Role)}>
+              <Select.Trigger className="flex h-10 w-full items-center justify-between gap-2 rounded-md bg-well px-3 text-sm text-ink outline-none">
+                <Select.Value placeholder="Select a role" />
+                <Select.Icon>
+                  <ChevronDown className="size-[15px] shrink-0 text-ink-2" />
+                </Select.Icon>
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content className={selectContentClass} position="popper" sideOffset={4}>
+                  <Select.Viewport className="max-h-[280px]">
+                    {ROLES.map((r) => (
+                      <Select.Item
+                        key={r}
+                        value={r}
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-well"
+                      >
+                        <div className="grid gap-0.5">
+                          <Select.ItemText>{r}</Select.ItemText>
+                          <span className="font-mono text-[11.5px] text-ink-muted">{ROLE_DESCRIPTIONS[r]}</span>
+                        </div>
+                        <Select.ItemIndicator>
+                          <Check className="size-4 text-accent-strong" />
+                        </Select.ItemIndicator>
+                      </Select.Item>
+                    ))}
+                  </Select.Viewport>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </div>
           <div className="flex items-start gap-2">
             <KeyRound className="mt-0.5 size-[13px] shrink-0 text-ink-muted" />

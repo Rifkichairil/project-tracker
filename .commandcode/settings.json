@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(node -e \"const p=require('./node_modules/radix-ui/package.json'); console.log(JSON.stringify(p.exports ? Object.keys(p.exports) : 'no exports', null, 1))\")",
+      "Shell(npx tsc --noEmit)",
+      "Shell(npx next lint --file src/components/dashboard/team/new-member-dialog.tsx --file src/components/dashboard/team/edit-member-dialog.tsx --file src/components/dashboard/team/team-view.tsx --file src/components/dashboard/team/team-table.tsx --file src/types/index.ts --file src/data/team.ts)",
+      "Shell(npx eslint src/components/dashboard/team/new-member-dialog.tsx src/components/dashboard/team/edit-member-dialog.tsx src/components/dashboard/team/team-view.tsx src/components/dashboard/team/team-table.tsx src/types/index.ts src/data/team.ts)",
+      "Shell(npx eslint src/components/dashboard/team/)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}

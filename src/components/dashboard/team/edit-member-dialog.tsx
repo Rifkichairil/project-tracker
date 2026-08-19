@@ -1,79 +1,141 @@
 "use client";
 
 import { Check, ChevronDown, Eye } from "lucide-react";
+import { Select } from "radix-ui";
 import { Field, WellInput } from "@/components/field";
 import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { MEMBER_STATUSES, ROLES, type Member, type Role } from "@/types";
 
-const ROLES = [
-  { name: "Admin", desc: "Full access · manage team & approvals" },
-  { name: "Manager", desc: "Approve entries · manage projects" },
-  { name: "Member", desc: "Log and view own time" },
-];
+const ROLE_DESCRIPTIONS: Record<Role, string> = {
+  Admin: "Full access · manage team & approvals",
+  Manager: "Approve entries · manage projects",
+  "Project manager": "Lead projects · review time",
+  Team: "Log and view own time",
+};
+
+const selectContentClass =
+  "z-50 rounded-md border border-line bg-surface p-1.5 text-ink shadow-2xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 
 export function EditMemberDialog({
+  member,
   open,
   onOpenChange,
 }: {
+  member: Member | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  // When switching members, remount the form so defaults refresh from the row clicked.
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <div className="w-[560px] max-w-full">
-        <ModalHeader title="Edit member" onClose={() => onOpenChange(false)} />
-        <div className="grid gap-5 px-6 pb-6">
-          <p className="text-[13.5px] text-ink-2">Update details and access for this team member.</p>
-          <div className="flex gap-4">
-            <Field label="Full name" className="flex-1">
-              <WellInput defaultValue="Priya Nair" />
-            </Field>
-            <Field label="Email" className="flex-1">
-              <WellInput defaultValue="priya@studio.co" />
-            </Field>
-          </div>
-          <Field label="Password" hint="Leave blank to keep current">
-            <div className="flex h-10 items-center rounded-md bg-well px-3">
-              <input type="password" defaultValue="••••••••••" className="w-full bg-transparent text-sm text-ink outline-none" />
-              <Eye className="size-4 shrink-0 text-ink-muted" />
-            </div>
+      {member && (
+        <div key={member.id} className="w-[560px] max-w-full">
+          <ModalHeader title="Edit member" onClose={() => onOpenChange(false)} />
+          <EditMemberForm member={member} onOpenChange={onOpenChange} />
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function EditMemberForm({
+  member,
+  onOpenChange,
+}: {
+  member: Member;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <>
+      <div className="grid gap-5 px-6 pb-6">
+        <p className="text-[13.5px] text-ink-2">Update details and access for this team member.</p>
+        <div className="flex gap-4">
+          <Field label="Full name" className="flex-1">
+            <WellInput defaultValue={member.name} />
           </Field>
-          <div className="grid gap-1.5">
-            <span className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">Role · controls login access</span>
-            <div className="flex h-10 items-center justify-between rounded-md bg-well px-3">
-              <span className="text-sm text-ink">Member</span>
-              <ChevronDown className="size-[15px] text-ink-2" />
-            </div>
-            <div className="grid gap-1 rounded-lg bg-surface p-2 shadow-lg ring-1 ring-line">
-              {ROLES.map((r) => (
-                <div key={r.name} className={`flex items-center justify-between gap-4 rounded-md px-3 py-2 ${r.name === "Member" ? "bg-accent-soft" : ""}`}>
-                  <div className="grid gap-0.5">
-                    <span className={`text-sm ${r.name === "Member" ? "text-accent-strong" : "text-ink"}`}>{r.name}</span>
-                    <span className={`font-mono text-[11.5px] ${r.name === "Member" ? "text-accent-strong" : "text-ink-muted"}`}>{r.desc}</span>
-                  </div>
-                  {r.name === "Member" && <Check className="size-[15px] text-accent-strong" />}
-                </div>
-              ))}
-            </div>
-          </div>
-          <Field label="Status">
-            <div className="flex h-10 items-center justify-between rounded-md bg-well px-3">
-              <span className="text-sm text-ink">Active</span>
-              <ChevronDown className="size-[15px] text-ink-muted" />
-            </div>
+          <Field label="Email" className="flex-1">
+            <WellInput defaultValue={member.email} />
           </Field>
         </div>
-        <ModalFooter>
-          <Button variant="secondary" className="h-9 px-4" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <span className="flex-1" />
-          <Button className="h-9 gap-2 px-4" onClick={() => onOpenChange(false)}>
-            <Check className="size-4" />
-            Save changes
-          </Button>
-        </ModalFooter>
+        <Field label="Password" hint="Leave blank to keep current">
+          <div className="flex h-10 items-center rounded-md bg-well px-3">
+            <input type="password" defaultValue="" placeholder="Enter a new password" className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted" />
+            <Eye className="size-4 shrink-0 text-ink-muted" />
+          </div>
+        </Field>
+        <div className="flex gap-4">
+          <Field label="Role · controls login access" className="flex-1">
+          <Select.Root defaultValue={member.role}>
+            <Select.Trigger className="flex h-10 w-full items-center justify-between gap-2 rounded-md bg-well px-3 text-sm text-ink outline-none">
+              <Select.Value />
+              <Select.Icon>
+                <ChevronDown className="size-[15px] shrink-0 text-ink-2" />
+              </Select.Icon>
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Content className={selectContentClass} position="popper" sideOffset={4}>
+                <Select.Viewport className="max-h-[280px]">
+                  {ROLES.map((r) => (
+                    <Select.Item
+                      key={r}
+                      value={r}
+                      className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-well"
+                    >
+                      <div className="grid gap-0.5">
+                        <Select.ItemText>{r}</Select.ItemText>
+                        <span className="font-mono text-[11.5px] text-ink-muted">{ROLE_DESCRIPTIONS[r]}</span>
+                      </div>
+                      <Select.ItemIndicator>
+                        <Check className="size-4 text-accent-strong" />
+                      </Select.ItemIndicator>
+                    </Select.Item>
+                  ))}
+                </Select.Viewport>
+              </Select.Content>
+            </Select.Portal>
+          </Select.Root>
+        </Field>
+        <Field label="Status" className="flex-1">
+          <Select.Root defaultValue={member.status}>
+            <Select.Trigger className="flex h-10 w-full items-center justify-between gap-2 rounded-md bg-well px-3 text-sm text-ink outline-none">
+              <Select.Value />
+              <Select.Icon>
+                <ChevronDown className="size-[15px] shrink-0 text-ink-2" />
+              </Select.Icon>
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Content className={selectContentClass} position="popper" sideOffset={4}>
+                <Select.Viewport className="max-h-[280px]">
+                  {MEMBER_STATUSES.map((s) => (
+                    <Select.Item
+                      key={s}
+                      value={s}
+                      className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-well"
+                    >
+                      <Select.ItemText>{s}</Select.ItemText>
+                      <Select.ItemIndicator>
+                        <Check className="size-4 text-accent-strong" />
+                      </Select.ItemIndicator>
+                    </Select.Item>
+                  ))}
+                </Select.Viewport>
+              </Select.Content>
+            </Select.Portal>
+          </Select.Root>
+        </Field>
+        </div>
       </div>
-    </Modal>
+      <ModalFooter>
+        <Button variant="secondary" className="h-9 px-4" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <span className="flex-1" />
+        <Button className="h-9 gap-2 px-4" onClick={() => onOpenChange(false)}>
+          <Check className="size-4" />
+          Save changes
+        </Button>
+      </ModalFooter>
+    </>
   );
 }

@@ -3,17 +3,20 @@
 import { useMemo, useState } from "react";
 import { ArrowUpDown, ChevronDown, Download, Plus, Search } from "lucide-react";
 import { teamMembers } from "@/data/team";
+import type { Member } from "@/types";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { TeamTable } from "./team-table";
 import { NewMemberDialog } from "./new-member-dialog";
 import { EditMemberDialog } from "./edit-member-dialog";
+import { DeleteMemberDialog } from "./delete-member-dialog";
 import { InviteSentDialog } from "./invite-sent-dialog";
 
 export function TeamView() {
   const [query, setQuery] = useState("");
   const [newOpen, setNewOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
+  const [editing, setEditing] = useState<Member | null>(null);
+  const [deleting, setDeleting] = useState<Member | null>(null);
   const [invite, setInvite] = useState<{ open: boolean; name: string; email: string }>({
     open: false,
     name: "",
@@ -66,13 +69,19 @@ export function TeamView() {
           <ChevronDown className="size-[13px] text-ink-muted" />
         </Button>
       </div>
-      <TeamTable teamMembers={visible} onEdit={() => setEditOpen(true)} />
+      <TeamTable teamMembers={visible} onEdit={(m) => setEditing(m)} onDelete={(m) => setDeleting(m)} />
       <NewMemberDialog
         open={newOpen}
         onOpenChange={setNewOpen}
         onInvite={(name, email) => setInvite({ open: true, name, email })}
       />
-      <EditMemberDialog open={editOpen} onOpenChange={setEditOpen} />
+      <EditMemberDialog member={editing} open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} />
+      <DeleteMemberDialog
+        member={deleting}
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        onConfirm={() => setDeleting(null)}
+      />
       <InviteSentDialog
         open={invite.open}
         onOpenChange={(open) => setInvite((s) => ({ ...s, open }))}

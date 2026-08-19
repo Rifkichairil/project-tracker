@@ -1,0 +1,134 @@
+
+> ds-tracker@0.1.0 dev
+> next dev
+
+▲ Next.js 16.3.1 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.1.23:3000
+- Environments: .env
+✓ Ready in 900ms
+✓ Running next.config.ts took 57ms
+⚠ Slow filesystem detected. The benchmark took 221ms. If \\?\D:\Project\ds-tracker\.next\dev is a network drive, consider moving it to a local folder.
+See more: https://nextjs.org/docs/app/guides/local-development
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+ GET /sign-in 200 in 1395ms (next.js: 618ms, application-code: 777ms)
+ GET / 307 in 162ms (next.js: 81ms, application-code: 82ms)
+ GET /sign-in 200 in 67ms (next.js: 4ms, application-code: 63ms)
+[browser] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <RedirectBoundary>
+      <RedirectErrorBoundary router={{...}}>
+        <InnerLayoutRouter url="/sign-in" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>
+          <SegmentViewNode type="page" pagePath="(auth)/sig...">
+            <SegmentTrieNode>
+            <SignInPage>
+              <SignInForm>
+                <div className="flex min-h...">
+                  <Card className="w-full max...">
+                    <div data-slot="card" data-size="default" className={"group/ca..."}>
+                      <CardHeader>
+                      <CardContent>
+                        <div data-slot="card-content" className="px-(--card...">
+                          <form onSubmit={function handleSubmit} className="grid gap-4">
+                            <div className="grid gap-2">
+                              <Label>
+                              <Input id="email" type="email" placeholder="m@example.com" value="" ...>
+                                <input
+                                  type="email"
+                                  data-slot="input"
+                                  className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 p..."
+                                  id="email"
+                                  placeholder="m@example.com"
+                                  value=""
+                                  onChange={function onChange}
+                                  required={true}
+-                                 style={{background-image:"url(\"data...",background-repeat:"no-repeat",background-size:"20px", ...}}
+-                                 data-temp-mail-org="0"
+                                >
+                            ...
+                          ...
+          ...
+        ...
+ 
+ POST /api/auth/sign-in/email 200 in 1577ms (next.js: 1280ms, application-code: 297ms)
+ GET /dashboard 200 in 1128ms (next.js: 860ms, proxy.ts: 121ms, application-code: 147ms)
+✓ Compiled in 584ms
+✓ Compiled in 194ms
+✓ Compiled in 113ms
+✓ Compiled in 215ms
+ GET /sign-in 200 in 1004ms (next.js: 530ms, application-code: 474ms)
+ GET /sign-in 200 in 628ms (next.js: 4ms, application-code: 624ms)
+ GET /dashboard 200 in 3.0s (next.js: 374ms, proxy.ts: 597ms, application-code: 2.0s)
+ POST /api/auth/sign-out 200 in 364ms (next.js: 155ms, application-code: 210ms)
+⨯ Failed to generate static paths for /api/auth/[...all]:
+Error: Jest worker encountered 2 child process exceptions, exceeding retry limit
+    at ignore-listed frames {
+  type: 'WorkerError'
+}
+ GET /sign-in 200 in 85ms (next.js: 11ms, application-code: 74ms)
+ GET / 307 in 253ms (next.js: 128ms, application-code: 125ms)
+ GET /sign-in 200 in 70ms (next.js: 5ms, application-code: 65ms)
+[browser] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <RedirectBoundary>
+      <RedirectErrorBoundary router={{...}}>
+        <InnerLayoutRouter url="/sign-in" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>
+          <SegmentViewNode type="page" pagePath="(auth)/sig...">
+            <SegmentTrieNode>
+            <SignInPage>
+              <SignInForm>
+                <div className="flex min-h...">
+                  <Card className="w-full max...">
+                    <div data-slot="card" data-size="default" className={"group/ca..."}>
+                      <CardHeader>
+                      <CardContent>
+                        <div data-slot="card-content" className="px-(--card...">
+                          <form onSubmit={function handleSubmit} className="grid gap-4">
+                            <div className="grid gap-2">
+                              <Label>
+                              <Input id="email" type="email" placeholder="m@example.com" value="" ...>
+                                <input
+                                  type="email"
+                                  data-slot="input"
+                                  className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 p..."
+                                  id="email"
+                                  placeholder="m@example.com"
+                                  value=""
+                                  onChange={function onChange}
+                                  required={true}
+-                                 style={{background-image:"url(\"data...",background-repeat:"no-repeat",background-size:"20px", ...}}
+-                                 data-temp-mail-org="0"
+                                >
+                            ...
+                          ...
+          ...
+        ...
+ 

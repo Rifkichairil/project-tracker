@@ -23,8 +23,11 @@ export interface Entry {
   status: EntryStatus;
 }
 
-export type Role = "Admin" | "Manager" | "Member";
-export type MemberStatus = "Active" | "Invited" | "Suspended";
+export const ROLES = ["Admin", "Manager", "Project manager", "Team"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const MEMBER_STATUSES = ["Active", "Invited", "Suspended"] as const;
+export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 
 export interface Member extends AvatarRef {
   id: string;
