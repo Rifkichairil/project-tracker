@@ -30,10 +30,8 @@ export function ProjectsTable({ projects }: { projects: Project[] }) {
         { label: "STATUS", className: STATUS },
         { label: "", className: ACTIONS },
       ]}
-      footerLeft={`${projects.length} projects`}
       footerRight="3 on track · 1 at risk · 1 on hold"
-    >
-      {projects.map((p) => (
+      rows={projects.map((p) => (
         <div key={p.id} className="flex items-center gap-4 px-5 py-3.5">
           <div className="grid min-w-0 flex-1 gap-0.5">
             <Link href={`/projects/${p.id}`} className="truncate text-sm text-ink hover:text-accent-strong">
@@ -67,6 +65,6 @@ export function ProjectsTable({ projects }: { projects: Project[] }) {
           </div>
         </div>
       ))}
-    </DataTable>
+    />
   );
 }

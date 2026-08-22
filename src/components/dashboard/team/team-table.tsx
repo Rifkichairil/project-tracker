@@ -24,10 +24,7 @@ export function TeamTable({ teamMembers, onEdit, onDelete }: { teamMembers: Memb
         { label: "LAST ACTIVE", className: LAST },
         { label: "", className: ACTIONS },
       ]}
-      footerLeft={`${teamMembers.length} members`}
-      footerRight="Sorted by name · A–Z"
-    >
-      {teamMembers.map((m) => (
+      rows={teamMembers.map((m) => (
         <div key={m.id} className="flex items-center gap-4 px-5 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Avatar initials={m.initials} tone={m.tone} size={30} />
@@ -49,6 +46,6 @@ export function TeamTable({ teamMembers, onEdit, onDelete }: { teamMembers: Memb
           </div>
         </div>
       ))}
-    </DataTable>
+    />
   );
 }

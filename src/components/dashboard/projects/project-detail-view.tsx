@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { ArrowRight, Pencil, Plus } from "lucide-react";
-import type { ProjectDetail } from "@/types";
+import type { Contributor, ProjectDetail, Task, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Progress } from "@/components/progress";
 import { StatusPill, statusTone } from "@/components/status-pill";
@@ -8,11 +11,26 @@ import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { tasks } from "@/data/tasks";
 import { ProjectTabs } from "./project-tabs";
+import { AddProjectMembersDialog } from "./add-project-members-dialog";
 import { ContributorsCard } from "./contributors-card";
 import { ApprovalsCard } from "./approvals-card";
 import { TaskBoard } from "@/components/dashboard/tasks/task-board";
+import { NewTaskDialog } from "@/components/dashboard/tasks/new-task-dialog";
 
 export function ProjectDetailView({ project, tab }: { project: ProjectDetail; tab: string }) {
+  const [addOpen, setAddOpen] = useState(false);
+  const [extraContributors, setExtraContributors] = useState<Contributor[]>([]);
+  const [removedNames, setRemovedNames] = useState<string[]>([]);
+  const contributors = [
+    ...project.contributors.filter((c) => !removedNames.includes(c.name)),
+    ...extraContributors,
+  ];
+  const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [extraTasks, setExtraTasks] = useState<Task[]>([]);
+  const [extraDetails, setExtraDetails] = useState<Record<string, TaskDetail>>({});
+  const [taskList, setTaskList] = useState<Task[] | null>(null);
+  const boardTasks = taskList ?? [...tasks, ...extraTasks];
+
   return (
     <div className="grid gap-5">
       <div className="flex items-center gap-2 text-[13.5px]">
@@ -39,10 +57,14 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
         <Meta label="Deadline" value={project.deadline} extra={project.weeksLeft} />
         <span className="flex-1" />
         <div className="flex items-center gap-1.5">
-          {project.team.map((m) => (
+          {contributors.slice(0, 3).map((m) => (
             <Avatar key={m.initials + m.tone} initials={m.initials} tone={m.tone} size={28} />
           ))}
-          <span className="pl-1 font-mono text-[11.5px] text-ink-muted">+2 · 5 members</span>
+          <span className="pl-1 font-mono text-[11.5px] text-ink-muted">
+            {contributors.length > 3
+              ? `+${contributors.length - 3} · ${contributors.length} members`
+              : `${contributors.length} member${contributors.length === 1 ? "" : "s"}`}
+          </span>
         </div>
         <div className="grid w-[220px] gap-1.5">
           <div className="flex items-center gap-3">
@@ -65,7 +87,7 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
             <Timeline milestones={project.milestones} />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <ContributorsCard contributors={project.contributors} />
+            <ContributorsCard contributors={contributors} onAddMembers={() => setAddOpen(true)} />
             <ApprovalsCard
               status={project.approvalsStatus}
               chain={project.approvalChain}
@@ -75,7 +97,7 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
           </div>
         </>
       )}
-      {tab === "team" && <ContributorsCard contributors={project.contributors} />}
+      {tab === "team" && <ContributorsCard contributors={contributors} onAddMembers={() => setAddOpen(true)} />}
       {tab === "tasks" && (
         <>
           <div className="flex items-center justify-between">
@@ -85,12 +107,16 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
                 PIC (person in charge) and team size per card — drag between columns to update progress.
               </p>
             </div>
-            <Button className="h-9 gap-2 px-3.5">
+            <Button className="h-9 gap-2 px-3.5" onClick={() => setNewTaskOpen(true)}>
               <Plus className="size-4" />
               New Task
             </Button>
           </div>
-          <TaskBoard tasks={tasks} />
+          <TaskBoard
+            tasks={boardTasks}
+            extraDetails={extraDetails}
+            onTasksChange={setTaskList}
+          />
         </>
       )}
       {tab === "approvals" && (
@@ -101,6 +127,26 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
           requests={project.approvalRequests}
         />
       )}
+      <AddProjectMembersDialog
+        existing={contributors}
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onConfirm={(added, removed) => {
+          setRemovedNames((prev) => [...new Set([...prev, ...removed])]);
+          setExtraContributors((prev) => [
+            ...prev.filter((c) => !removed.includes(c.name)),
+            ...added,
+          ]);
+        }}
+      />
+      <NewTaskDialog
+        open={newTaskOpen}
+        onOpenChange={setNewTaskOpen}
+        onCreate={(task, detail) => {
+          setExtraTasks((prev) => [task, ...prev]);
+          setExtraDetails((prev) => ({ ...prev, [task.id]: detail }));
+        }}
+      />
     </div>
   );
 }

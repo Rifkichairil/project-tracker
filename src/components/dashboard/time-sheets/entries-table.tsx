@@ -35,10 +35,8 @@ export function EntriesTable({
         { label: "STATUS", className: STATUS },
         { label: "", className: ACTIONS },
       ]}
-      footerLeft={`${entries.length} entries`}
       footerRight={totalLabel}
-    >
-      {entries.map((e) => (
+      rows={entries.map((e) => (
         <div key={e.id} className="flex items-center gap-4 px-5 py-3.5">
           <span className={`${DATE} text-sm text-ink`}>{formatEntryDate(e.date)}</span>
           <span className={`${PROJECT} truncate text-sm text-ink`}>{e.project}</span>
@@ -66,6 +64,6 @@ export function EntriesTable({
           </div>
         </div>
       ))}
-    </DataTable>
+    />
   );
 }

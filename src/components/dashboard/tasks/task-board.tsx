@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
-import type { ColumnId, Task } from "@/types";
+import type { ColumnId, Task, TaskDetail } from "@/types";
 import { taskDetails } from "@/data/tasks";
 import { Avatar } from "@/components/avatar";
 import { cn } from "@/lib/utils";
@@ -47,10 +47,20 @@ function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }
   );
 }
 
-export function TaskBoard({ tasks }: { tasks: Task[] }) {
+export function TaskBoard({
+  tasks,
+  extraDetails,
+  onTasksChange,
+}: {
+  tasks: Task[];
+  extraDetails?: Record<string, TaskDetail>;
+  onTasksChange?: (tasks: Task[]) => void;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [overrides, setOverrides] = useState<Record<string, TaskDetail>>({});
+  const allDetails = { ...taskDetails, ...extraDetails, ...overrides };
   return (
     <>
       <div className="grid grid-cols-4 items-start gap-4">
@@ -76,7 +86,7 @@ export function TaskBoard({ tasks }: { tasks: Task[] }) {
       <TaskDetailDialog
         open={selectedId !== null}
         onOpenChange={(open) => !open && setSelectedId(null)}
-        task={selectedId ? taskDetails[selectedId] ?? null : null}
+        task={selectedId ? allDetails[selectedId] ?? null : null}
         onEdit={() => {
           setEditId(selectedId);
           setEditing(true);
@@ -84,9 +94,36 @@ export function TaskBoard({ tasks }: { tasks: Task[] }) {
       />
       <EditTaskDialog
         open={editing}
-        onOpenChange={setEditing}
-        task={editId ? taskDetails[editId] ?? null : null}
+        onOpenChange={(open) => {
+          setEditing(open);
+          if (!open) setSelectedId(editId); // reopen detail after edit closes
+        }}
+        task={editId ? allDetails[editId] ?? null : null}
+        onSave={(updated) => {
+          if (!editId) return;
+          setOverrides((prev) => ({ ...prev, [editId]: updated }));
+          onTasksChange?.(
+            tasks.map((t) =>
+              t.id === editId
+                ? { ...t, ...pickCardFields(updated) }
+                : t,
+            ),
+          );
+        }}
       />
     </>
   );
+}
+
+/** Card fields that can change from an edit — detail-only fields are dropped. */
+function pickCardFields(t: TaskDetail): Omit<Task, "id"> {
+  return {
+    title: t.title,
+    priority: t.priority,
+    due: t.due,
+    pic: t.team.find((m) => m.isPic)?.name ?? t.pic,
+    picRef: t.team.find((m) => m.isPic)?.ref ?? t.picRef,
+    teamSize: t.team.filter((m) => m.selected).length,
+    column: t.column,
+  };
 }
