@@ -7,15 +7,17 @@ import { Button } from "@/components/ui/button";
 
 export function DeleteMemberDialog({
   member,
+  open,
   onOpenChange,
   onConfirm,
 }: {
   member: Member | null;
+  open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }) {
   return (
-    <Modal open={member !== null} onOpenChange={onOpenChange}>
+    <Modal open={open} onOpenChange={onOpenChange}>
       {member && (
         <div className="w-[440px] max-w-full">
           <div className="grid justify-items-center gap-4 px-8 pt-8 pb-6 text-center">

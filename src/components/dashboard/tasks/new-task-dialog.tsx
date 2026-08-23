@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Calendar, Check, ChevronDown, Plus, X } from "lucide-react";
 import { Popover, Select } from "radix-ui";
-import { teamMembers } from "@/data/team";
+import { initialsOf, toneFor } from "@/lib/member-display";
 import { COLUMNS } from "./task-board";
 import type { ColumnId, Task, TaskDetail, TaskPriority } from "@/types";
 import { Avatar } from "@/components/avatar";
@@ -19,16 +19,19 @@ const selectContentClass =
 export function NewTaskDialog({
   open,
   onOpenChange,
+  members = [],
   onCreate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  members?: { id: string; name: string; role: string }[];
   onCreate: (task: Task, detail: TaskDetail) => void;
 }) {
+  const teamMembers = members ?? [];
   const [title, setTitle] = useState("");
   const [column, setColumn] = useState<ColumnId>("backlog");
   const [priority, setPriority] = useState<TaskPriority>("Medium");
-  const [picId, setPicId] = useState(teamMembers[0].id);
+  const [picId, setPicId] = useState("");
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [due, setDue] = useState("");
   const [description, setDescription] = useState("");
@@ -41,7 +44,7 @@ export function NewTaskDialog({
       setTitle("");
       setColumn("backlog");
       setPriority("Medium");
-      setPicId(teamMembers[0].id);
+      setPicId(teamMembers[0]?.id ?? "");
       setTeamIds([]);
       setDue("");
       setDescription("");
@@ -51,7 +54,7 @@ export function NewTaskDialog({
   const toggleTeam = (id: string) =>
     setTeamIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
-  const pic = teamMembers.find((m) => m.id === picId)!;
+  const pic = teamMembers.find((m) => m.id === picId);
   const pickedTeam = teamIds.flatMap((id) => {
     const m = teamMembers.find((x) => x.id === id);
     return m && m.id !== picId ? [m] : [];
@@ -63,7 +66,7 @@ export function NewTaskDialog({
   const valid = title.trim() !== "" && due !== "";
 
   const create = () => {
-    if (!valid) return;
+    if (!valid || !pic) return;
     const id = crypto.randomUUID();
     const task: Task = {
       id,
@@ -71,7 +74,7 @@ export function NewTaskDialog({
       priority,
       due: `Due ${dueLabel}`,
       pic: pic.name,
-      picRef: { initials: pic.initials, tone: pic.tone },
+      picRef: { initials: initialsOf(pic.name), tone: toneFor(0) },
       teamSize: 1 + pickedTeam.length,
       column,
     };
@@ -87,11 +90,11 @@ export function NewTaskDialog({
       description: description.trim() || "No description yet.",
       comments: [],
       team: [
-        { ref: { initials: pic.initials, tone: pic.tone }, name: pic.name, role: pic.role, isPic: true, selected: true },
+        { ref: { initials: initialsOf(pic.name), tone: toneFor(0) }, name: pic.name, role: pic.role, isPic: true, selected: true },
         ...teamMembers
           .filter((m) => m.id !== picId)
           .map((m) => ({
-            ref: { initials: m.initials, tone: m.tone },
+            ref: { initials: initialsOf(m.name), tone: toneFor(2) },
             name: m.name,
             role: m.role,
             isPic: false,
@@ -178,8 +181,8 @@ export function NewTaskDialog({
               <Select.Root value={picId} onValueChange={setPicId}>
                 <Select.Trigger className="flex h-10 w-full items-center justify-between gap-2 rounded-md bg-well px-3 text-sm text-ink outline-none">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar initials={pic.initials} tone={pic.tone} size={22} />
-                    <span className="truncate">{pic.name}</span>
+                    <Avatar initials={initialsOf(pic?.name ?? "?")} tone={toneFor(0)} size={22} />
+                    <span className="truncate">{pic?.name ?? "—"}</span>
                   </div>
                   <Select.Icon>
                     <ChevronDown className="size-[15px] shrink-0 text-ink-2" />
@@ -195,7 +198,7 @@ export function NewTaskDialog({
                           className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-well"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <Avatar initials={m.initials} tone={m.tone} size={22} />
+                            <Avatar initials={initialsOf(m.name)} tone={toneFor(1)} size={22} />
                             <Select.ItemText className="truncate">{m.name}</Select.ItemText>
                           </div>
                           <Select.ItemIndicator>
@@ -269,7 +272,7 @@ export function NewTaskDialog({
                           (isPic ? " cursor-default opacity-60" : " cursor-pointer hover:bg-well")
                         }
                       >
-                        <Avatar initials={m.initials} tone={m.tone} size={22} />
+                        <Avatar initials={initialsOf(m.name)} tone={toneFor(1)} size={22} />
                         <div className="grid min-w-0 flex-1 gap-0.5">
                           <span className="truncate text-sm text-ink">{m.name}</span>
                           <span className="truncate font-mono text-[10.5px] text-ink-muted">{m.role}</span>
@@ -288,7 +291,7 @@ export function NewTaskDialog({
               <div className="flex flex-wrap gap-2">
                 {pickedTeam.map((m) => (
                   <span key={m.id} className="flex items-center gap-1.5 rounded-pill bg-accent-soft py-1 pr-1.5 pl-2.5">
-                    <Avatar initials={m.initials} tone={m.tone} size={20} />
+                    <Avatar initials={initialsOf(m.name)} tone={toneFor(1)} size={20} />
                     <span className="text-[12.5px] font-medium text-accent-strong">{m.name}</span>
                     <button
                       type="button"

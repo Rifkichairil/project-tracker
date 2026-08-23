@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowUpAZ, Check, ChevronDown, Download, Plus, Search } from "lucide-react";
-import { teamMembers } from "@/data/team";
 import { ROLES, MEMBER_STATUSES } from "@/types";
 import type { Member, Role, MemberStatus } from "@/types";
+import { initialsOf, lastActiveLabel, toneFor } from "@/lib/member-display";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { FilterSelect } from "@/components/ui/filter-select";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -19,7 +20,31 @@ import { EditMemberDialog } from "./edit-member-dialog";
 import { DeleteMemberDialog } from "./delete-member-dialog";
 import { InviteSentDialog } from "./invite-sent-dialog";
 
+type MemberRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  status: MemberStatus;
+  invitedAt: string | null;
+  lastActiveAt: string | null;
+};
+
+function toMember(row: MemberRow, index: number): Member {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    status: row.status,
+    lastActive: lastActiveLabel(row.lastActiveAt),
+    initials: initialsOf(row.name),
+    tone: toneFor(index),
+  };
+}
+
 export function TeamView() {
+  const [members, setMembers] = useState<Member[]>([]);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<Role | null>(null);
   const [statusFilter, setStatusFilter] = useState<MemberStatus | null>(null);
@@ -28,14 +53,20 @@ export function TeamView() {
   const [newOpen, setNewOpen] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
   const [deleting, setDeleting] = useState<Member | null>(null);
-  const [invite, setInvite] = useState<{ open: boolean; name: string; email: string }>({
-    open: false,
-    name: "",
-    email: "",
-  });
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/team/members");
+    if (!res.ok) return;
+    const data = (await res.json()) as { members: MemberRow[] };
+    setMembers(data.members.map(toMember));
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const visible = useMemo(() => {
-    const filtered = teamMembers.filter((m) => {
+    const filtered = members.filter((m) => {
       const q = query.trim().toLowerCase();
       if (q && !m.name.toLowerCase().includes(q) && !m.email.toLowerCase().includes(q) && !m.role.toLowerCase().includes(q)) return false;
       if (roleFilter && m.role !== roleFilter) return false;
@@ -46,7 +77,24 @@ export function TeamView() {
       const cmp = a[sortKey].localeCompare(b[sortKey]);
       return sortAsc ? cmp : -cmp;
     });
-  }, [query, roleFilter, statusFilter, sortKey, sortAsc]);
+  }, [members, query, roleFilter, statusFilter, sortKey, sortAsc]);
+  const [invite, setInvite] = useState<{
+    open: boolean;
+    memberId: string | null;
+    name: string;
+    email: string;
+    code: string | null;
+    emailSent: boolean;
+  }>({
+    open: false,
+    memberId: null,
+    name: "",
+    email: "",
+    code: null,
+    emailSent: false,
+  });
+  const [inviting, setInviting] = useState(false);
+
 
   const sortLabel = sortKey === "name" ? "Name" : sortKey === "role" ? "Role" : "Status";
   const sortIcon = sortAsc ? <ArrowDownAZ className="size-[13px] text-ink-2" /> : <ArrowUpAZ className="size-[13px] text-ink-2" />;
@@ -101,7 +149,7 @@ export function TeamView() {
               <ChevronDown className="size-[13px] text-ink-muted" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={4}>
+          <DropdownMenuContent align="end" sideOffset={4} className="z-50 rounded-md border border-line bg-surface p-1.5 text-ink shadow-2xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95">
             {(["name", "role", "status"] as const).map((key) => {
               const lbl = key === "name" ? "Name" : key === "role" ? "Role" : "Status";
               return (
@@ -125,10 +173,42 @@ export function TeamView() {
         </DropdownMenu>
       </div>
       <TeamTable teamMembers={visible} onEdit={(m) => setEditing(m)} onDelete={(m) => setDeleting(m)} />
+      {members.length === 0 && <p className="px-1 text-sm text-ink-muted">Loading members…</p>}
       <NewMemberDialog
         open={newOpen}
         onOpenChange={setNewOpen}
-        onInvite={(name, email) => setInvite({ open: true, name, email })}
+        inviting={inviting}
+        onInvite={async (name, email, role) => {
+          setInviting(true);
+          try {
+            const res = await fetch("/api/team/members", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name, email, role }),
+            });
+            const data = (await res.json()) as {
+              member?: { id: string; inviteCode: string };
+              emailSent?: boolean;
+              error?: string;
+            };
+            if (!res.ok) {
+              alert(data.error ?? "Failed to create invite.");
+              return;
+            }
+            setNewOpen(false);
+            load();
+            setInvite({
+              open: true,
+              memberId: data.member?.id ?? null,
+              name,
+              email,
+              code: data.member?.inviteCode ?? null,
+              emailSent: data.emailSent ?? false,
+            });
+          } finally {
+            setInviting(false);
+          }
+        }}
       />
       <EditMemberDialog member={editing} open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} />
       <DeleteMemberDialog
@@ -142,43 +222,10 @@ export function TeamView() {
         onOpenChange={(open) => setInvite((s) => ({ ...s, open }))}
         name={invite.name}
         email={invite.email}
+        code={invite.code}
+        emailSent={invite.emailSent}
+        memberId={invite.memberId}
       />
     </div>
-  );
-}
-
-function FilterSelect<T extends string>({
-  label,
-  value,
-  options,
-  onSelect,
-}: {
-  label: string;
-  value: T | null;
-  options: readonly T[];
-  onSelect: (v: T | null) => void;
-}) {
-  const display = value ?? label;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button className="flex h-9 items-center gap-1.5 rounded-lg border border-ink/10 bg-well px-3 text-[13px] text-ink-2 outline-none transition-colors hover:bg-ink/5 data-[state=open]:bg-ink/5">
-          {display}
-          <ChevronDown className="size-[13px] text-ink-muted" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={4}>
-        <DropdownMenuItem onSelect={() => onSelect(null)}>
-          {label}
-          {value === null && <Check className="ml-auto size-3.5 text-ink-muted" />}
-        </DropdownMenuItem>
-        {options.map((opt) => (
-          <DropdownMenuItem key={opt} onSelect={() => onSelect(opt)}>
-            {opt}
-            {value === opt && <Check className="ml-auto size-3.5 text-ink-muted" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

@@ -1,0 +1,225 @@
+import { asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { milestone, project, projectApproval, projectMember, task, teamMember } from "@/db/schema";
+import type {
+  ApprovalHistoryEntry,
+  ApprovalStep,
+  Contributor,
+  Milestone,
+  ProjectDetail,
+  Task,
+  TaskDetail,
+} from "@/types";
+
+/** The shared approval chain — business rule, not per-project data. */
+export const APPROVAL_CHAIN: ApprovalStep[] = [
+  { name: "Draft", submitter: "Sales", reviewer: "—" },
+  { name: "Submitted", submitter: "Sales", reviewer: "Project Manager" },
+  { name: "PM Review", submitter: "Project Manager", reviewer: "Manager" },
+  { name: "Manager Review", submitter: "Manager", reviewer: "Finance" },
+  { name: "Finance Review", submitter: "Finance", reviewer: "General Manager" },
+  { name: "GM Review", submitter: "General Manager", reviewer: "Direktur" },
+  { name: "Director Approval", submitter: "Direktur", reviewer: "—" },
+];
+
+const fmtDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+
+function weeksLeftLabel(endDate: string) {
+  const days = Math.ceil((new Date(`${endDate}T23:59:59`).getTime() - Date.now()) / 86_400_000);
+  if (days < 0) return "Overdue";
+  if (days <= 7) return "1 week left";
+  return `${Math.round(days / 7)} weeks left`;
+}
+
+function milestoneState(m: { completedAt: Date | null; dueDate: string }, isFirstOpen: boolean) {
+  if (m.completedAt) return "done" as const;
+  return isFirstOpen ? ("current" as const) : ("upcoming" as const);
+}
+
+/** Loads one project with its members, milestones and tasks from the DB. */
+export async function loadProjectDetail(id: string): Promise<{
+  project: ProjectDetail;
+  tasks: Task[];
+  taskDetails: Record<string, TaskDetail>;
+  members: { id: string; name: string; role: string }[];
+  approvalHistory: ApprovalHistoryEntry[];
+} | null> {
+  const rows = await db
+    .select({
+      p: project,
+      managerName: teamMember.name,
+    })
+    .from(project)
+    .leftJoin(teamMember, eq(project.managerId, teamMember.id))
+    .where(eq(project.id, id))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const p = row.p;
+
+  const [members, milestones, taskRows, approvalRows] = await Promise.all([
+    db
+      .select({ id: teamMember.id, name: teamMember.name, role: teamMember.role })
+      .from(projectMember)
+      .innerJoin(teamMember, eq(projectMember.teamMemberId, teamMember.id))
+      .where(eq(projectMember.projectId, id)),
+    db.select().from(milestone).where(eq(milestone.projectId, id)).orderBy(asc(milestone.position)),
+    db
+      .select({
+        t: task,
+        picName: teamMember.name,
+        teamSize: sql<number>`(SELECT count(*)::int FROM task_member tm WHERE tm.task_id = ${task.id})`,
+      })
+      .from(task)
+      .leftJoin(teamMember, eq(task.picId, teamMember.id))
+      .where(eq(task.projectId, id))
+      .orderBy(asc(task.position)),
+    db
+      .select({ a: projectApproval, actorName: teamMember.name, actorRole: teamMember.role })
+      .from(projectApproval)
+      .leftJoin(teamMember, eq(projectApproval.actorId, teamMember.id))
+      .where(eq(projectApproval.projectId, id))
+      .orderBy(desc(projectApproval.createdAt)),
+  ]);
+
+  let currentFound = false;
+  const mappedMilestones: Milestone[] = milestones.map((m) => ({
+    name: m.name,
+    date: new Date(`${m.dueDate}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short" }),
+    state: milestoneState(m, !currentFound && (currentFound = !m.completedAt)),
+  }));
+
+  const contributors: Contributor[] = members.map((mem, i) => ({
+    name: mem.name,
+    role: mem.role,
+    hours: "—", // ponytail: real hours once the timesheet module is DB-backed
+    initials: mem.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase(),
+    tone: (["accent", "sage", "slate", "danger", "neutral"] as const)[i % 5],
+  }));
+
+  const tasksDone = taskRows.filter((r) => r.t.column === "done").length;
+
+  const detail: ProjectDetail = {
+    id: p.id,
+    name: p.name,
+    client: p.client,
+    fullTitle: `${p.client} — ${p.name}`,
+    dates: `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}`,
+    progress: p.progress, // ponytail: derive from task completion once timesheets exist
+    team: contributors.slice(0, 3).map((c) => ({ initials: c.initials, tone: c.tone })),
+    teamMore: contributors.length > 3 ? `+${contributors.length - 3}` : "",
+    status: p.status as ProjectDetail["status"],
+    description: p.description ?? "",
+    manager: row.managerName ?? "—",
+    deadline: fmtDate(p.endDate),
+    weeksLeft: weeksLeftLabel(p.endDate),
+    tasksDone,
+    tasksTotal: taskRows.length,
+    range: `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)} · ${weeksLeftLabel(p.endDate).replace(" left", "")}`,
+    milestones: mappedMilestones,
+    contributors,
+    // Approvals: current step is stored; status text derives from the latest
+    // history entry so rejections show up immediately.
+    approvalsStatus: (() => {
+      const last = approvalRows[0]?.a;
+      if (last && last.action === "rejected" && last.stepIndex === p.approvalCurrent) {
+        return `Rejected at ${last.step}`;
+      }
+      if (p.approvalCurrent >= APPROVAL_CHAIN.length - 1) return "Fully approved";
+      return `Awaiting ${APPROVAL_CHAIN[p.approvalCurrent].name}`;
+    })(),
+    approvalChain: APPROVAL_CHAIN,
+    approvalRoles: APPROVAL_CHAIN.map((s) => (s.reviewer === "—" ? s.submitter : s.reviewer)),
+    approvalCurrent: p.approvalCurrent,
+    approvalRequests: [],
+  };
+
+  const shortName = (full: string | null) =>
+    full ? `${full.split(/\s+/)[0]} ${full.split(/\s+/)[1]?.[0] ?? ""}.`.trim() : "—";
+
+  const COLUMN_LABEL: Record<string, string> = {
+    backlog: "Backlog",
+    todo: "To do",
+    "in-progress": "In progress",
+    done: "Done",
+  };
+
+  const mappedTasks: Task[] = taskRows.map((r, i) => ({
+    id: r.t.id,
+    title: r.t.title,
+    priority: r.t.priority as Task["priority"],
+    due: r.t.dueDate ? `Due ${new Date(`${r.t.dueDate}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short" })}` : "—",
+    pic: shortName(r.picName),
+    picRef: { initials: r.picName ? r.picName.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "?", tone: (["accent", "sage", "slate", "danger", "neutral"] as const)[i % 5] },
+    teamSize: r.teamSize || 1,
+    column: r.t.column as Task["column"],
+  }));
+
+  // Assignees per task for the detail dialog.
+  const assigneeRows = taskRows.length
+    ? await db
+        .select({ taskId: sql<string>`tm.task_id`, id: teamMember.id, name: teamMember.name, role: teamMember.role })
+        .from(sql`task_member tm`)
+        .innerJoin(teamMember, sql`tm.team_member_id = ${teamMember.id}`)
+        .where(sql`tm.task_id IN (${sql.join(taskRows.map((r) => sql`${r.t.id}`), sql`, `)})`)
+    : [];
+  const toneFor = (i: number) => (["accent", "sage", "slate", "danger", "neutral"] as const)[i % 5];
+
+  const taskDetails: Record<string, TaskDetail> = {};
+  for (const [i, r] of taskRows.entries()) {
+    const team = assigneeRows
+      .filter((a) => a.taskId === r.t.id)
+      .map((a, j) => ({
+        ref: { initials: a.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase(), tone: toneFor(j) },
+        name: a.name,
+        role: a.role,
+        isPic: a.id === r.t.picId,
+        selected: true,
+      }));
+    const picEntry = team.find((m) => m.isPic);
+    taskDetails[r.t.id] = {
+      ...mappedTasks[i],
+      status: COLUMN_LABEL[r.t.column] ?? r.t.column,
+      created: new Date(r.t.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short" }),
+      dueFull: r.t.dueDate ? fmtDate(r.t.dueDate) : "—",
+      description: r.t.description ?? "",
+      comments: [], // ponytail: comment table arrives with the timesheet module
+      team: team.length > 0 ? team : [],
+    };
+    if (!picEntry && members.length > 0) {
+      // PIC row missing (picId null) — fall back to the manager so dialog has a face.
+      taskDetails[r.t.id].team.unshift({
+        ref: { initials: members[0].name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase(), tone: "accent" },
+        name: members[0].name,
+        role: members[0].role,
+        isPic: true,
+        selected: true,
+      });
+    }
+  }
+
+  const approvalHistory: ApprovalHistoryEntry[] = approvalRows.map((r) => ({
+    id: r.a.id,
+    step: r.a.step,
+    action: r.a.action as ApprovalHistoryEntry["action"],
+    actorName: r.actorName ?? "—",
+    actorRole: r.actorRole ?? "—",
+    note: r.a.note,
+    at: new Date(r.a.createdAt).toLocaleString("en-US", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+  }));
+
+  return {
+    project: detail,
+    tasks: mappedTasks,
+    taskDetails,
+    members: members.map((mem) => ({ id: mem.id, name: mem.name, role: mem.role })),
+    approvalHistory,
+  };
+}

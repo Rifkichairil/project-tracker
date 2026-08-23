@@ -7,8 +7,18 @@ import { cn } from "@/lib/utils";
 import { Field, WellInput, WellTextarea } from "@/components/field";
 import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
 import { Button } from "@/components/ui/button";
-import { projects } from "@/data/projects";
 import type { Entry, EntryStatus } from "@/types";
+
+export interface EntrySavePayload {
+  id?: string; // present when editing
+  projectId: string;
+  date: string;
+  hours: number;
+  start: string;
+  end: string;
+  description: string;
+  status: EntryStatus;
+}
 
 // 15-minute slots from 00:00 to 23:45
 const TIME_SLOTS = Array.from({ length: 96 }, (_, i) => {
@@ -46,37 +56,37 @@ const selectContentClass =
 export function EntryDialog({
   entry,
   open,
+  projects,
   onOpenChange,
   onSave,
 }: {
   entry: Entry | null;
   open: boolean;
+  projects: { id: string; label: string }[];
   onOpenChange: (open: boolean) => void;
-  onSave: (entry: Entry) => void;
+  onSave: (payload: EntrySavePayload) => void | Promise<void>;
 }) {
   const isEdit = entry !== null;
   const [date, setDate] = useState(() => entry?.date ?? todayISO());
-  const [project, setProject] = useState(() => entry?.project ?? projects[0].fullTitle);
+  const [projectId, setProjectId] = useState(() => entry?.projectId ?? projects[0]?.id ?? "");
   const [start, setStart] = useState(() => entry?.span.split("–")[0]?.trim() ?? "09:00");
   const [end, setEnd] = useState(() => entry?.span.split("–")[1]?.trim() ?? "17:30");
-  const [description, setDescription] = useState(
-    () => entry?.description ?? "Wireframes and homepage copy for the refresh — see the latest notes."
-  );
+  const [description, setDescription] = useState(() => entry?.description ?? "");
 
   const hours = Math.max(0, toMinutes(end) - toMinutes(start)) / 60;
   const hoursLabel = `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hours`;
 
   const save = (asDraft: boolean) => {
-    const base: Pick<Entry, "id" | "status"> = isEdit
-      ? { id: entry.id, status: asDraft ? "Draft" : entry.status }
-      : { id: crypto.randomUUID(), status: "Draft" as EntryStatus };
+    if (!projectId) return;
     onSave({
-      ...base,
+      id: isEdit ? entry.id : undefined,
+      projectId,
       date,
-      project,
+      hours,
+      start,
+      end,
       description,
-      hours: `${hours.toFixed(1)} h`,
-      span: `${start} – ${end}`,
+      status: asDraft ? "Draft" : isEdit ? entry.status : "Submitted",
     });
     onOpenChange(false);
   };
@@ -98,7 +108,7 @@ export function EntryDialog({
             <DatePicker value={date} onValueChange={setDate} />
           </Field>
           <Field label="Project">
-            <Select.Root value={project} onValueChange={setProject}>
+            <Select.Root value={projectId} onValueChange={setProjectId}>
               <Select.Trigger className="flex h-10 w-full items-center justify-between gap-2 rounded-md bg-well px-3 text-sm text-ink outline-none">
                 <Select.Value placeholder="Select project" />
                 <Select.Icon>
@@ -111,10 +121,10 @@ export function EntryDialog({
                     {projects.map((p) => (
                       <Select.Item
                         key={p.id}
-                        value={p.fullTitle}
+                        value={p.id}
                         className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-well"
                       >
-                        <Select.ItemText>{p.fullTitle}</Select.ItemText>
+                        <Select.ItemText>{p.label}</Select.ItemText>
                         <Select.ItemIndicator>
                           <Check className="size-4 text-accent-strong" />
                         </Select.ItemIndicator>

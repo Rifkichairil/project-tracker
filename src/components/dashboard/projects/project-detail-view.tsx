@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Pencil, Plus } from "lucide-react";
-import type { Contributor, ProjectDetail, Task, TaskDetail } from "@/types";
+import type { ApprovalHistoryEntry, Contributor, ProjectDetail, Task, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Progress } from "@/components/progress";
 import { StatusPill, statusTone } from "@/components/status-pill";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
-import { tasks } from "@/data/tasks";
 import { ProjectTabs } from "./project-tabs";
 import { AddProjectMembersDialog } from "./add-project-members-dialog";
 import { ContributorsCard } from "./contributors-card";
@@ -17,7 +16,21 @@ import { ApprovalsCard } from "./approvals-card";
 import { TaskBoard } from "@/components/dashboard/tasks/task-board";
 import { NewTaskDialog } from "@/components/dashboard/tasks/new-task-dialog";
 
-export function ProjectDetailView({ project, tab }: { project: ProjectDetail; tab: string }) {
+export function ProjectDetailView({
+  project,
+  tasks,
+  taskDetails,
+  members,
+  approvalHistory = [],
+  tab,
+}: {
+  project: ProjectDetail;
+  tasks: Task[];
+  taskDetails: Record<string, TaskDetail>;
+  members: { id: string; name: string; role: string }[];
+  approvalHistory?: ApprovalHistoryEntry[];
+  tab: string;
+}) {
   const [addOpen, setAddOpen] = useState(false);
   const [extraContributors, setExtraContributors] = useState<Contributor[]>([]);
   const [removedNames, setRemovedNames] = useState<string[]>([]);
@@ -90,7 +103,8 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
             <ContributorsCard contributors={contributors} onAddMembers={() => setAddOpen(true)} />
             <ApprovalsCard
               status={project.approvalsStatus}
-              chain={project.approvalChain}
+              chain={project.approvalChain.map((s) => s.name)}
+              roles={project.approvalRoles}
               current={project.approvalCurrent}
               requests={project.approvalRequests}
             />
@@ -114,6 +128,8 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
           </div>
           <TaskBoard
             tasks={boardTasks}
+            taskDetails={taskDetails}
+            members={members}
             extraDetails={extraDetails}
             onTasksChange={setTaskList}
           />
@@ -121,10 +137,13 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
       )}
       {tab === "approvals" && (
         <ApprovalsCard
+          projectId={project.id}
           status={project.approvalsStatus}
-          chain={project.approvalChain}
+          chain={project.approvalChain.map((s) => s.name)}
+          roles={project.approvalRoles}
           current={project.approvalCurrent}
           requests={project.approvalRequests}
+          history={approvalHistory}
         />
       )}
       <AddProjectMembersDialog
@@ -142,6 +161,7 @@ export function ProjectDetailView({ project, tab }: { project: ProjectDetail; ta
       <NewTaskDialog
         open={newTaskOpen}
         onOpenChange={setNewTaskOpen}
+        members={members}
         onCreate={(task, detail) => {
           setExtraTasks((prev) => [task, ...prev]);
           setExtraDetails((prev) => ({ ...prev, [task.id]: detail }));

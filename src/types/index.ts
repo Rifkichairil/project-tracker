@@ -21,9 +21,19 @@ export interface Entry {
   hours: string;         // "8.0 h"
   span: string;          // "09:00 – 17:00"
   status: EntryStatus;
+  projectId?: string;    // DB id of the project, present on DB-backed entries
 }
 
-export const ROLES = ["Admin", "Manager", "Project manager", "Team"] as const;
+export const ROLES = [
+  "Admin",
+  "Sales",
+  "Project Manager",
+  "Manager",
+  "Finance",
+  "General Manager",
+  "Direktur",
+  "Member",
+] as const;
 export type Role = (typeof ROLES)[number];
 
 export const MEMBER_STATUSES = ["Active", "Invited", "Suspended"] as const;
@@ -66,7 +76,25 @@ export interface Contributor extends AvatarRef {
   hours: string;         // "38.5 h"
 }
 
+export interface ApprovalStep {
+  name: string;      // "PM Review"
+  submitter: string; // role that submits at this step
+  reviewer: string;  // role that reviews/approves at this step
+}
+
 export type ApprovalState = "pending" | "approved";
+
+export type ApprovalAction = "submitted" | "approved" | "rejected" | "returned";
+
+export interface ApprovalHistoryEntry {
+  id: string;
+  step: string;        // chain step name, e.g. "Manager Review"
+  action: ApprovalAction;
+  actorName: string;
+  actorRole: string;
+  note: string | null;
+  at: string;          // formatted timestamp
+}
 
 export interface ApprovalRequest {
   id: string;
@@ -87,7 +115,8 @@ export interface ProjectDetail extends Project {
   milestones: Milestone[];
   contributors: Contributor[];
   approvalsStatus: string;          // "Awaiting manager review"
-  approvalChain: string[];          // ["Submitted","Coordinator","Manager","Archived"]
+  approvalChain: ApprovalStep[];    // 7-step chain, Draft → Director Approval
+  approvalRoles: string[];          // reviewer role per step, for pill captions
   approvalCurrent: number;          // index of current step
   approvalRequests: ApprovalRequest[];
 }

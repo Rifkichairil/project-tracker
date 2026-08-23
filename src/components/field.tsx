@@ -27,8 +27,10 @@ export function Field({
 const wellClasses =
   "flex w-full items-center rounded-md border-0 bg-well px-3 text-sm text-ink outline-none placeholder:text-ink-muted focus-visible:ring-2 focus-visible:ring-ring/50";
 
+// suppressHydrationWarning: browser extensions (e.g. temp-mail.org) inject
+// attributes into email inputs before React hydrates — silence that noise.
 export function WellInput({ className, ...props }: React.ComponentProps<"input">) {
-  return <input className={cn(wellClasses, "h-10", className)} {...props} />;
+  return <input suppressHydrationWarning className={cn(wellClasses, "h-10", className)} {...props} />;
 }
 
 export function WellTextarea({ className, ...props }: React.ComponentProps<"textarea">) {

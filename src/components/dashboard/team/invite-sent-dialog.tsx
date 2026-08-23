@@ -1,6 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { useState } from "react";
+import { Check, Send } from "lucide-react";
 import { Modal, ModalFooter } from "@/components/modal";
 import { Button } from "@/components/ui/button";
 
@@ -9,12 +10,41 @@ export function InviteSentDialog({
   onOpenChange,
   name,
   email,
+  code,
+  emailSent = false,
+  memberId = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   name: string;
   email: string;
+  code?: string | null;
+  emailSent?: boolean;
+  memberId?: string | null;
 }) {
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
+
+  async function handleResend() {
+    if (!memberId) return;
+    setResending(true);
+    try {
+      const res = await fetch("/api/team/members/resend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: memberId }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        alert(data.error ?? "Failed to resend the invite email.");
+        return;
+      }
+      setResent(true);
+    } finally {
+      setResending(false);
+    }
+  }
+
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       <div className="w-[560px] max-w-full">
@@ -23,22 +53,36 @@ export function InviteSentDialog({
             <Check className="size-[18px] text-sage" />
           </span>
           <div className="grid gap-1.5">
-            <h2 className="font-heading text-2xl font-semibold text-ink">Invite sent</h2>
-            <p className="text-sm text-ink-2">
-              An email with a unique setup code is on its way to {email}. Once they enter the code,
-              they&apos;ll create their password and sign in.
-            </p>
+            <h2 className="font-heading text-2xl font-semibold text-ink">{emailSent ? "Invite sent" : "Invite created"}</h2>
+            {emailSent ? (
+              <p className="text-sm text-ink-2">
+                An email with the setup code was sent to {email}. The code is valid for 24 hours —
+                they enter it on the sign-up page to activate their account.
+              </p>
+            ) : (
+              <p className="text-sm text-ink-2">
+                Couldn&apos;t send the email to {email} — share the code below with them manually.
+                It stays valid for 24 hours from the invite time.
+              </p>
+            )}
           </div>
           <div className="grid w-full gap-0.5 rounded-md bg-well px-4 py-3 text-left">
             <span className="text-sm text-ink">
               {name} · {email}
             </span>
-            <span className="font-mono text-[11.5px] text-ink-muted">Member · Invited · code valid for 24 hours</span>
+            <span className="font-mono text-[11.5px] text-ink-muted">Invited</span>
+            {code && (
+              <>
+                <span className="mt-1 font-mono text-[10.5px] uppercase tracking-wide text-ink-muted">Invite code</span>
+                <span className="select-all font-mono text-lg font-semibold tracking-[0.25em] text-accent-strong">{code}</span>
+              </>
+            )}
           </div>
         </div>
         <ModalFooter>
-          <Button variant="secondary" className="h-9 px-4" onClick={() => onOpenChange(false)}>
-            Resend email
+          <Button variant="secondary" className="h-9 gap-2 px-4" disabled={!memberId || resending} onClick={handleResend}>
+            <Send className="size-4" />
+            {resending ? "Sending…" : resent ? "Email re-sent ✓" : "Resend email"}
           </Button>
           <span className="flex-1" />
           <Button className="h-9 px-4" onClick={() => onOpenChange(false)}>

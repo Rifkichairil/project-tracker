@@ -34,9 +34,7 @@ export function ProjectsTable({ projects }: { projects: Project[] }) {
       rows={projects.map((p) => (
         <div key={p.id} className="flex items-center gap-4 px-5 py-3.5">
           <div className="grid min-w-0 flex-1 gap-0.5">
-            <Link href={`/projects/${p.id}`} className="truncate text-sm text-ink hover:text-accent-strong">
-              {p.fullTitle}
-            </Link>
+            <span className="truncate text-sm text-ink">{p.fullTitle}</span>
             <span className="truncate font-mono text-[12.5px] text-ink-muted">{p.client}</span>
           </div>
           <div className={`${TIMELINE} grid gap-1.5`}>
@@ -47,17 +45,31 @@ export function ProjectsTable({ projects }: { projects: Project[] }) {
             </div>
           </div>
           <div className={`${TEAM} flex items-center gap-1`}>
-            {p.team.map((m) => (
+            {p.team.slice(0, 3).map((m) => (
               <Avatar key={m.initials + m.tone} initials={m.initials} tone={m.tone} size={26} />
             ))}
-            <span className="pl-1 font-mono text-[11.5px] text-ink-muted">{p.teamMore}</span>
+            {(() => {
+              const extra = p.team.length - 3;
+              const more = extra > 0 ? `+${extra}` : p.teamMore;
+              return more ? (
+                <span className="pl-1 font-mono text-[11.5px] text-ink-muted">{more}</span>
+              ) : null;
+            })()}
           </div>
           <div className={STATUS}>
             <StatusPill status={p.status} tone={statusTone(p.status)} />
           </div>
           <div className={`${ACTIONS} flex items-center justify-end gap-1`}>
-            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-ink" aria-label="Edit project">
-              <Pencil className="size-[15px]" />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-[30px] text-ink-muted hover:bg-well hover:text-ink"
+              aria-label={`Open ${p.name}`}
+              asChild
+            >
+              <Link href={`/projects/${p.id}`}>
+                <Pencil className="size-[15px]" />
+              </Link>
             </Button>
             <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-danger" aria-label="Delete project">
               <Trash2 className="size-[15px]" />

@@ -50,7 +50,7 @@ export function SignInForm() {
         </div>
         <div className="grid gap-6 rounded-lg bg-surface p-7">
           <div className="grid gap-1.5">
-            <h1 className="font-heading text-[30px] font-semibold text-ink">Sign in to Tempo</h1>
+            <h1 className="font-heading text-[30px] font-semibold text-ink">Sign in to Gantt</h1>
             <p className="text-sm text-ink-2">Enter your details to keep tracking your week.</p>
           </div>
           <form onSubmit={handleSubmit} className="grid gap-5">
@@ -108,7 +108,7 @@ export function SignInForm() {
           </Button>
         </div>
         <p className="text-center text-[13.5px] text-ink-2">
-          New to Tempo?{" "}
+          New to Gantt?{" "}
           <Link href="/sign-up" className="text-accent-strong hover:underline">
             Create an account
           </Link>

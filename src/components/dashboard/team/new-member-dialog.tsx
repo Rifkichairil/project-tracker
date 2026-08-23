@@ -11,8 +11,12 @@ import { ROLES, type Role } from "@/types";
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
   Admin: "Full access · manage team & approvals",
   Manager: "Approve entries · manage projects",
-  "Project manager": "Lead projects · review time",
-  Team: "Log and view own time",
+  "Project Manager": "Lead projects · review time",
+  Sales: "Submit project approvals",
+  Finance: "Review budgets & costs",
+  "General Manager": "Final operations review",
+  Direktur: "Grant final approval",
+  Member: "Work on assigned projects",
 };
 
 const selectContentClass =
@@ -22,14 +26,16 @@ export function NewMemberDialog({
   open,
   onOpenChange,
   onInvite,
+  inviting = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onInvite: (name: string, email: string) => void;
+  onInvite: (name: string, email: string, role: Role) => void | Promise<void>;
+  inviting?: boolean;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("Team");
+  const [role, setRole] = useState<Role>("Sales");
 
   // Blank the fields whenever the dialog opens.
   const [prevOpen, setPrevOpen] = useState(open);
@@ -38,7 +44,7 @@ export function NewMemberDialog({
     if (open) {
       setName("");
       setEmail("");
-      setRole("Team");
+      setRole("Sales");
     }
   }
 
@@ -108,13 +114,11 @@ export function NewMemberDialog({
           <span className="flex-1" />
           <Button
             className="h-9 gap-2 px-4"
-            onClick={() => {
-              onOpenChange(false);
-              onInvite(name, email);
-            }}
+            disabled={inviting || !name.trim() || !email.trim()}
+            onClick={() => onInvite(name, email, role)}
           >
             <Send className="size-4" />
-            Invite member
+            {inviting ? "Inviting…" : "Invite member"}
           </Button>
         </ModalFooter>
       </div>

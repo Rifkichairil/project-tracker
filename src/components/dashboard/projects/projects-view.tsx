@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowUpAZ, Check, ChevronDown, Download, Plus, Search } from "lucide-react";
-import { projects as initialProjects, projectDetails } from "@/data/projects";
+import type { Project, ProjectStatus } from "@/types";
+import { initialsOf, toneFor } from "@/lib/member-display";
 import { PageHeader } from "@/components/page-header";
-import type { Project } from "@/types";
 import { Button } from "@/components/ui/button";
+import { FilterSelect } from "@/components/ui/filter-select";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -13,34 +14,104 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { ProjectsTable } from "./projects-table";
-import { NewProjectDialog } from "./new-project-dialog";
-import type { ProjectStatus } from "@/types";
+import { NewProjectDialog, type NewProjectPayload } from "./new-project-dialog";
 
 const PROJECT_STATUSES = ["On track", "At risk", "On hold", "Planned"] as const;
-const MANAGERS = [...new Set(Object.values(projectDetails).map((d) => d.manager))];
+
+type ApiProject = {
+  id: string;
+  name: string;
+  client: string;
+  description: string | null;
+  status: ProjectStatus;
+  startDate: string;
+  endDate: string;
+  progress: number;
+  managerName: string | null;
+  members: { memberId: string; name: string }[];
+};
+
+function fmtDate(iso: string) {
+  return iso
+    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
+    : "—";
+}
+
+function toProject(row: ApiProject): Project {
+  return {
+    id: row.id,
+    name: row.name,
+    client: row.client,
+    fullTitle: `${row.client} — ${row.name}`,
+    dates: `${fmtDate(row.startDate)} – ${fmtDate(row.endDate)}`,
+    progress: row.progress,
+    team: row.members.slice(0, 3).map((m, i) => ({ initials: initialsOf(m.name), tone: toneFor(i) })),
+    teamMore: row.members.length > 3 ? `+${row.members.length - 3}` : "",
+    status: row.status,
+  };
+}
 
 export function ProjectsView() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [managers, setManagers] = useState<string[]>([]);
+  const [teamOptions, setTeamOptions] = useState<{ id: string; name: string; role: string }[]>([]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | null>(null);
-  const [managerFilter, setManagerFilter] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<"name" | "status" | "client">("name");
   const [sortAsc, setSortAsc] = useState(true);
-  const [projectList, setProjectList] = useState<Project[]>(initialProjects);
   const [newOpen, setNewOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/projects");
+    if (!res.ok) return;
+    const data = (await res.json()) as { projects: ApiProject[] };
+    setProjects(data.projects.map(toProject));
+    setManagers([...new Set(data.projects.map((p) => p.managerName).filter(Boolean))] as string[]);
+
+    const teamRes = await fetch("/api/team/members");
+    if (teamRes.ok) {
+      const teamData = (await teamRes.json()) as { members: { id: string; name: string; role: string }[] };
+      setTeamOptions(teamData.members.map((m) => ({ id: m.id, name: m.name, role: m.role })));
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleCreate(payload: NewProjectPayload) {
+    setCreating(true);
+    try {
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        alert(data.error ?? "Failed to create the project.");
+        return;
+      }
+      setNewOpen(false);
+      await load();
+    } finally {
+      setCreating(false);
+    }
+  }
 
   const visible = useMemo(() => {
-    const filtered = projectList.filter((p) => {
+    const filtered = projects.filter((p) => {
       const q = query.trim().toLowerCase();
       if (q && !p.name.toLowerCase().includes(q) && !p.client.toLowerCase().includes(q)) return false;
       if (statusFilter && p.status !== statusFilter) return false;
-      if (managerFilter && projectDetails[p.id]?.manager !== managerFilter) return false;
       return true;
     });
     return [...filtered].sort((a, b) => {
       const cmp = a[sortKey].localeCompare(b[sortKey]);
       return sortAsc ? cmp : -cmp;
     });
-  }, [projectList, query, statusFilter, managerFilter, sortKey, sortAsc]);
+  }, [projects, query, statusFilter, sortKey, sortAsc]);
 
   const sortLabel = sortKey === "name" ? "Name" : sortKey === "status" ? "Status" : "Client";
   const sortIcon = sortAsc ? <ArrowDownAZ className="size-[13px] text-ink-2" /> : <ArrowUpAZ className="size-[13px] text-ink-2" />;
@@ -80,12 +151,6 @@ export function ProjectsView() {
           options={PROJECT_STATUSES}
           onSelect={setStatusFilter}
         />
-        <FilterSelect
-          label="All managers"
-          value={managerFilter}
-          options={MANAGERS}
-          onSelect={setManagerFilter}
-        />
         <span className="flex-1" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -95,7 +160,7 @@ export function ProjectsView() {
               <ChevronDown className="size-[13px] text-ink-muted" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={4}>
+          <DropdownMenuContent align="end" sideOffset={4} className="z-50 rounded-md border border-line bg-surface p-1.5 text-ink shadow-2xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95">
             {(["name", "client", "status"] as const).map((key) => {
               const lbl = key === "name" ? "Name" : key === "client" ? "Client" : "Status";
               return (
@@ -119,50 +184,14 @@ export function ProjectsView() {
         </DropdownMenu>
       </div>
       <ProjectsTable projects={visible} />
+      {projects.length === 0 && <p className="px-1 text-sm text-ink-muted">Loading projects…</p>}
       <NewProjectDialog
         open={newOpen}
         onOpenChange={setNewOpen}
-        onAdd={(project) => {
-          setProjectList((prev) => [project, ...prev]);
-          setNewOpen(false);
-        }}
+        members={teamOptions}
+        creating={creating}
+        onCreate={handleCreate}
       />
     </div>
-  );
-}
-
-function FilterSelect<T extends string>({
-  label,
-  value,
-  options,
-  onSelect,
-}: {
-  label: string;
-  value: T | null;
-  options: readonly T[] | string[];
-  onSelect: (v: T | null) => void;
-}) {
-  const display = value ?? label;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button className="flex h-9 items-center gap-1.5 rounded-lg border border-ink/10 bg-well px-3 text-[13px] text-ink-2 outline-none transition-colors hover:bg-ink/5 data-[state=open]:bg-ink/5">
-          {display}
-          <ChevronDown className="size-[13px] text-ink-muted" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={4}>
-        <DropdownMenuItem onSelect={() => onSelect(null)}>
-          {label}
-          {value === null && <Check className="ml-auto size-3.5 text-ink-muted" />}
-        </DropdownMenuItem>
-        {options.map((opt) => (
-          <DropdownMenuItem key={opt} onSelect={() => onSelect(opt as T)}>
-            {opt}
-            {value === opt && <Check className="ml-auto size-3.5 text-ink-muted" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

@@ -13,7 +13,7 @@ export function Brand({ size = "lg" }: { size?: "lg" | "sm" }) {
         <Timer className={cn("text-accent-strong", size === "lg" ? "size-4" : "size-[17px]")} />
       </div>
       <span className={cn("font-heading font-semibold text-ink", size === "lg" ? "text-[22px]" : "text-2xl")}>
-        Tempo
+        Gantt
       </span>
     </div>
   );

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Calendar, Check, ChevronDown } from "lucide-react";
 import { Popover, Select } from "radix-ui";
-import { teamMembers } from "@/data/team";
+import { initialsOf, toneFor } from "@/lib/member-display";
 import type { ColumnId, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Field, WellInput, WellTextarea } from "@/components/field";
@@ -19,18 +19,21 @@ const selectContentClass =
 export function EditTaskDialog({
   open,
   onOpenChange,
+  members = [],
   task,
   onSave,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  members?: { id: string; name: string; role: string }[];
   task: TaskDetail | null;
   onSave: (task: TaskDetail) => void;
 }) {
+  const teamMembers = members;
   const [title, setTitle] = useState("");
   const [statusId, setStatusId] = useState<ColumnId>("backlog");
   const [priority, setPriority] = useState<TaskDetail["priority"]>("Medium");
-  const [picId, setPicId] = useState(teamMembers[0].id);
+  const [picId, setPicId] = useState(teamMembers[0]?.id ?? "");
   const [dueISO, setDueISO] = useState("");
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [description, setDescription] = useState("");
@@ -44,7 +47,7 @@ export function EditTaskDialog({
       setTitle(task.title);
       setStatusId(COLUMNS.find((c) => c.name === task.status)?.id ?? "backlog");
       setPriority(task.priority);
-      setPicId(teamMembers.find((m) => m.name === picName)?.id ?? teamMembers[0].id);
+      setPicId(teamMembers.find((m) => m.name === picName)?.id ?? teamMembers[0]?.id ?? "");
       setDueISO(isoFromDate(task.dueFull));
       setTeamIds(task.team.filter((m) => m.selected && m.name !== picName).map((m) => m.name));
       setDescription(task.description);
@@ -64,7 +67,7 @@ export function EditTaskDialog({
   const save = () => {
     const team = [
       {
-        ref: { initials: pic.initials, tone: pic.tone },
+        ref: { initials: initialsOf(pic?.name ?? "?"), tone: toneFor(0) },
         name: pic.name,
         role: pic.role,
         isPic: true,
@@ -74,7 +77,7 @@ export function EditTaskDialog({
       ...teamMembers
         .filter((m) => m.id !== picId)
         .map((m) => ({
-          ref: { initials: m.initials, tone: m.tone },
+          ref: { initials: initialsOf(m.name), tone: toneFor(2) },
           name: m.name,
           role: m.role,
           isPic: false,
@@ -171,7 +174,7 @@ export function EditTaskDialog({
               <Select.Root value={picId} onValueChange={setPicId}>
                 <Select.Trigger className="flex h-10 w-full items-center justify-between gap-2 rounded-md bg-well px-3 text-sm text-ink outline-none">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar initials={pic.initials} tone={pic.tone} size={22} />
+                    <Avatar initials={initialsOf(pic?.name ?? "?")} tone={toneFor(0)} size={22} />
                     <span className="truncate">{pic.name}</span>
                   </div>
                   <Select.Icon>
@@ -188,7 +191,7 @@ export function EditTaskDialog({
                           className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-well"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <Avatar initials={m.initials} tone={m.tone} size={22} />
+                            <Avatar initials={initialsOf(m.name)} tone={toneFor(2)} size={22} />
                             <Select.ItemText className="truncate">{m.name}</Select.ItemText>
                           </div>
                           <Select.ItemIndicator>
@@ -259,7 +262,7 @@ export function EditTaskDialog({
                           (isPic ? " cursor-default opacity-60" : " cursor-pointer hover:bg-well")
                         }
                       >
-                        <Avatar initials={m.initials} tone={m.tone} size={22} />
+                        <Avatar initials={initialsOf(m.name)} tone={toneFor(2)} size={22} />
                         <div className="grid min-w-0 flex-1 gap-0.5">
                           <span className="truncate text-sm text-ink">{m.name}</span>
                           <span className="truncate font-mono text-[10.5px] text-ink-muted">{m.role}</span>

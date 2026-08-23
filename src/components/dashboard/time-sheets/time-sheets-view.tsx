@@ -1,42 +1,137 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Download, Funnel, Plus } from "lucide-react";
-import { entries, summarize, weekSummary } from "@/data/entries";
-import type { Entry } from "@/types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
+import { summarize, weekSummary } from "@/data/entries";
+import type { Entry, EntryStatus } from "@/types";
 import { PageHeader } from "@/components/page-header";
 import { WeekChart } from "@/components/week-chart";
+import { CalendarInput } from "@/components/ui/calendar-input";
 import { Button } from "@/components/ui/button";
 import { EntriesTable } from "./entries-table";
 import { EntryDialog } from "./entry-dialog";
 import { DeleteEntryDialog } from "./delete-entry-dialog";
 
-const PERIODS = ["October 7 – 13, 2024", "October 14 – 20, 2024", "October 21 – 27, 2024"];
+const toISO = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const mondayOf = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00`);
+  const shift = (d.getDay() + 6) % 7; // Monday-first
+  return toISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() - shift));
+};
+
+const addDays = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00`);
+  return toISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+};
+
+const fmtRange = (fromIso: string, toIso: string) =>
+  `${new Date(`${fromIso}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "long" })} – ${new Date(
+    `${toIso}T00:00:00`,
+  ).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" })}`;
+
+type ApiEntry = {
+  e: {
+    id: string;
+    projectId: string;
+    workDate: string;
+    hours: string;
+    startTime: string;
+    endTime: string;
+    description: string | null;
+    status: EntryStatus;
+  };
+  projectName: string;
+  client: string;
+};
+
+function mapEntry(r: ApiEntry): Entry {
+  const h = Number(r.e.hours);
+  return {
+    id: r.e.id,
+    projectId: r.e.projectId,
+    date: r.e.workDate,
+    project: `${r.client} — ${r.projectName}`,
+    description: r.e.description ?? "",
+    hours: `${Number.isInteger(h) ? h : h.toFixed(1)} h`,
+    span: `${r.e.startTime} – ${r.e.endTime}`,
+    status: r.e.status,
+  };
+}
 
 export function TimeSheetsView() {
-  const [periodIndex, setPeriodIndex] = useState(1);
-  const [rows, setRows] = useState<Entry[]>(entries);
+  // Week range state — Monday-anchored. Both filter chips are live inputs.
+  const [from, setFrom] = useState(() => mondayOf(toISO(new Date())));
+  const [to, setTo] = useState(() => addDays(mondayOf(toISO(new Date())), 6));
+  const [applied, setApplied] = useState<{ from: string; to: string } | null>(null); // filters actually sent
+  const [rows, setRows] = useState<Entry[]>([]);
+  const [projects, setProjects] = useState<{ id: string; label: string }[]>([]);
   const [entryOpen, setEntryOpen] = useState(false);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [deleting, setDeleting] = useState<Entry | null>(null);
 
+  const shown = applied ?? { from, to };
+
+  const load = useCallback(async (range: { from: string; to: string }) => {
+    const res = await fetch(`/api/time-entries?from=${range.from}&to=${range.to}`);
+    if (!res.ok) return;
+    const data = (await res.json()) as { entries: ApiEntry[] };
+    setRows(data.entries.map(mapEntry));
+  }, []);
+
+  useEffect(() => {
+    load({ from, to });
+    setApplied({ from, to });
+    // initial fetch only — later loads go through nav/Apply handlers
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/projects")
+      .then((r) => (r.ok ? r.json() : { projects: [] }))
+      .then((d: { projects: { id: string; name: string; client: string }[] }) =>
+        setProjects(d.projects.map((p) => ({ id: p.id, label: `${p.client} — ${p.name}` }))),
+      );
+  }, []);
+
   const summary = useMemo(() => summarize(rows), [rows]);
 
-  const saveEntry = (e: Entry) => {
-    setRows((prev) => {
-      const i = prev.findIndex((x) => x.id === e.id);
-      if (i === -1) return [e, ...prev]; // new entry — prepend
-      const next = [...prev];
-      next[i] = e;
-      return next;
+  function shiftWeek(days: number) {
+    const nextFrom = addDays(shown.from, days);
+    const nextTo = addDays(shown.to, days);
+    setFrom(nextFrom);
+    setTo(nextTo);
+    setApplied({ from: nextFrom, to: nextTo });
+    load({ from: nextFrom, to: nextTo });
+  }
+
+  async function saveEntry(p: import("./entry-dialog").EntrySavePayload) {
+    const res = await fetch(p.id ? `/api/time-entries/${p.id}` : "/api/time-entries", {
+      method: p.id ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectId: p.projectId,
+        date: p.date,
+        hours: p.hours,
+        start: p.start,
+        end: p.end,
+        description: p.description,
+        status: p.status,
+      }),
     });
-  };
+    if (!res.ok) {
+      alert("Failed to save the entry.");
+      return;
+    }
+    await load(applied ?? { from, to });
+  }
 
   return (
     <div className="grid gap-5">
       <PageHeader
         title="Time sheets"
-        subtitle="Track time across projects — filtered to October 14 – 20."
+        subtitle={`Your logged time · ${fmtRange(shown.from, shown.to)}.`}
         actions={
           <>
             <Button variant="secondary" className="h-9 gap-2 px-3.5">
@@ -57,37 +152,36 @@ export function TimeSheetsView() {
             size="icon"
             aria-label="Previous week"
             className="size-[34px] rounded-md bg-well text-ink-2 hover:text-ink"
-            onClick={() => setPeriodIndex((i) => Math.max(0, i - 1))}
+            onClick={() => shiftWeek(-7)}
           >
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="px-2 text-sm text-ink">{PERIODS[periodIndex]}</span>
+          <span className="px-2 text-sm text-ink">{fmtRange(shown.from, shown.to)}</span>
           <Button
             variant="ghost"
             size="icon"
             aria-label="Next week"
             className="size-[34px] rounded-md bg-well text-ink-2 hover:text-ink"
-            onClick={() => setPeriodIndex((i) => Math.min(PERIODS.length - 1, i + 1))}
+            onClick={() => shiftWeek(7)}
           >
             <ChevronRight className="size-4" />
           </Button>
         </div>
         <span className="flex-1" />
-        <Button variant="secondary" className="h-9 gap-1.5 bg-accent-soft px-3 text-[13px] text-accent-strong hover:bg-accent-soft/80">
-          <Funnel className="size-[14px]" />
-          Custom range
-          <ChevronDown className="size-[14px]" />
-        </Button>
-        <div className="flex h-9 items-center gap-2 rounded-md bg-well px-3 text-[12.5px] text-ink">
-          <Calendar className="size-[14px] text-ink-muted" />
-          14 Oct 2024
+        <div className="w-[150px]">
+          <CalendarInput value={from} onChange={setFrom} max={to} label="From date" />
         </div>
         <span className="font-mono text-[11px] text-ink-muted">to</span>
-        <div className="flex h-9 items-center gap-2 rounded-md bg-well px-3 text-[12.5px] text-ink">
-          <Calendar className="size-[14px] text-ink-muted" />
-          20 Oct 2024
+        <div className="w-[150px]">
+          <CalendarInput value={to} onChange={setTo} min={from} label="To date" />
         </div>
-        <Button className="h-9 gap-2 px-3.5">Apply</Button>
+        <Button className="h-10 gap-2 px-3.5" disabled={!from || !to || from > to} onClick={() => {
+          const range = { from, to };
+          setApplied(range);
+          load(range);
+        }}>
+          Apply
+        </Button>
       </div>
       <div className="flex items-center justify-between gap-6 rounded-lg bg-surface p-5">
         <div className="grid w-[200px] shrink-0 gap-1.5">
@@ -102,10 +196,14 @@ export function TimeSheetsView() {
         onEdit={setEditing}
         onDelete={(id) => setDeleting(rows.find((e) => e.id === id) ?? null)}
       />
+      {rows.length === 0 && (
+        <p className="px-1 text-sm text-ink-muted">No entries in this range — log one or move the filters.</p>
+      )}
       <EntryDialog
         key={editing?.id ?? "new"}
         entry={editing}
         open={entryOpen || editing !== null}
+        projects={projects}
         onOpenChange={(open) => {
           if (!open) {
             setEntryOpen(false);
@@ -117,10 +215,12 @@ export function TimeSheetsView() {
       <DeleteEntryDialog
         entry={deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
-          setRows((prev) => prev.filter((r) => r.id !== deleting.id));
+          const res = await fetch(`/api/time-entries/${deleting.id}`, { method: "DELETE" });
+          if (!res.ok) alert("Failed to delete the entry.");
           setDeleting(null);
+          await load(applied ?? { from, to });
         }}
       />
     </div>

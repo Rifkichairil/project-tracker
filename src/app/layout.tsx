@@ -8,8 +8,8 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Tempo", template: "%s · Tempo" },
-  description: "Track time across projects with Tempo",
+  title: { default: "Gantt", template: "%s · Gantt" },
+  description: "Track time across projects with Gantt",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

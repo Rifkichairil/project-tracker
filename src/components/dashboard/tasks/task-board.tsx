@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
 import type { ColumnId, Task, TaskDetail } from "@/types";
-import { taskDetails } from "@/data/tasks";
 import { Avatar } from "@/components/avatar";
 import { cn } from "@/lib/utils";
 import { TaskDetailDialog } from "./task-detail-dialog";
@@ -49,10 +48,14 @@ function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }
 
 export function TaskBoard({
   tasks,
+  taskDetails = {},
+  members = [],
   extraDetails,
   onTasksChange,
 }: {
   tasks: Task[];
+  taskDetails?: Record<string, TaskDetail>;
+  members?: { id: string; name: string; role: string }[];
   extraDetails?: Record<string, TaskDetail>;
   onTasksChange?: (tasks: Task[]) => void;
 }) {
@@ -98,6 +101,7 @@ export function TaskBoard({
           setEditing(open);
           if (!open) setSelectedId(editId); // reopen detail after edit closes
         }}
+        members={members}
         task={editId ? allDetails[editId] ?? null : null}
         onSave={(updated) => {
           if (!editId) return;

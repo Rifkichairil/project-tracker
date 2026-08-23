@@ -10,8 +10,12 @@ import { MEMBER_STATUSES, ROLES, type Member, type Role } from "@/types";
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
   Admin: "Full access · manage team & approvals",
   Manager: "Approve entries · manage projects",
-  "Project manager": "Lead projects · review time",
-  Team: "Log and view own time",
+  "Project Manager": "Lead projects · review time",
+  Sales: "Submit project approvals",
+  Finance: "Review budgets & costs",
+  "General Manager": "Final operations review",
+  Direktur: "Grant final approval",
+  Member: "Work on assigned projects",
 };
 
 const selectContentClass =
