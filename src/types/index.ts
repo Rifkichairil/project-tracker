@@ -17,6 +17,7 @@ export interface Entry {
   id: string;
   date: string;          // "Mon, Oct 14"
   project: string;
+  memberName?: string;   // team member who logged this entry
   description: string;
   hours: string;         // "8.0 h"
   span: string;          // "09:00 – 17:00"
@@ -148,4 +149,14 @@ export interface TaskDetail extends Task {
   description: string;
   comments: Comment[];
   team: { ref: AvatarRef; name: string; role: string; isPic: boolean; selected: boolean }[];
+}
+
+export interface ProjectDocument {
+  id: string;
+  name: string;
+  storagePath: string;   // UploadThing URL
+  mimeType: string | null;
+  sizeBytes: number | null;
+  uploadedBy: string;    // actor display name
+  createdAt: string;     // formatted date
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Bell,
   Briefcase,
   CalendarCheck,
   ChartColumn,
@@ -15,14 +14,18 @@ import { Brand } from "@/components/brand";
 import { NavLink } from "@/components/nav-link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
+import { NotificationBell } from "@/components/notification-bell";
+import { usePermissions, type ModuleName } from "@/hooks/use-permissions";
 
-const MENU = [
-  { href: "/dashboard", icon: CalendarCheck, label: "Time sheets" },
-  { href: "/projects", icon: Folder, label: "Projects" },
-  { href: "#", icon: ChartColumn, label: "Reports", disabled: true },
-  { href: "/team", icon: Users, label: "Team" },
+type MenuItem = { href: string; icon: typeof CalendarCheck; label: string; module?: ModuleName; disabled?: boolean };
+
+const MENU: MenuItem[] = [
+  { href: "/dashboard", icon: CalendarCheck, label: "Time sheets", module: "timesheets" },
+  { href: "/projects", icon: Folder, label: "Projects", module: "projects" },
+  { href: "/team", icon: Users, label: "Team", module: "team" },
+  { href: "#", icon: ChartColumn, label: "Reports", module: "reports", disabled: true },
 ];
-const WORKSPACE = [
+const WORKSPACE: MenuItem[] = [
   { href: "#", icon: Briefcase, label: "Clients", disabled: true },
   { href: "#", icon: FileText, label: "Invoices", disabled: true },
 ];
@@ -39,25 +42,25 @@ function Section({ caption, children }: { caption: string; children: React.React
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { can } = usePermissions();
+
+  const visibleMenu = MENU.filter((item) => !item.module || item.disabled || can(item.module, "canRead"));
+  const visibleWorkspace = WORKSPACE.filter((item) => !item.module || item.disabled || can(item.module, "canRead"));
+
   return (
-    <div className="flex min-h-svh bg-bg">
+    <div className="flex h-svh overflow-hidden bg-bg">
       <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-surface">
         <div className="px-4 py-4">
           <Brand />
         </div>
         <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 pb-4">
           <Section caption="Menu">
-            {MENU.map((item) => (
-              <NavLink key={item.label} {...item} />
-            ))}
-          </Section>
-          <Section caption="Workspace">
-            {WORKSPACE.map((item) => (
+            {visibleMenu.map((item) => (
               <NavLink key={item.label} {...item} />
             ))}
           </Section>
           <div className="mt-auto">
-            <NavLink href="#" icon={Settings} label="Settings" disabled />
+            <NavLink href="/settings/permissions" icon={Settings} label="Permissions" />
           </div>
         </nav>
         <div className="grid gap-2 border-t border-line px-3 py-3">
@@ -75,14 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           </div>
           <div className="flex-1" />
-          <button
-            type="button"
-            aria-label="Notifications"
-            className="relative flex size-10 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-well hover:text-ink"
-          >
-            <Bell className="size-[18px]" />
-            <span className="absolute right-2 top-2 size-2 rounded-full bg-accent-strong" />
-          </button>
+          <NotificationBell />
           <ThemeToggle />
         </header>
         <main className="flex-1 overflow-y-auto p-6">{children}</main>

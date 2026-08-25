@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Loader2 } from "lucide-react";
 import { Popover, Select } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { Field, WellInput, WellTextarea } from "@/components/field";
@@ -64,31 +64,52 @@ export function EntryDialog({
   open: boolean;
   projects: { id: string; label: string }[];
   onOpenChange: (open: boolean) => void;
-  onSave: (payload: EntrySavePayload) => void | Promise<void>;
+  onSave: (payload: EntrySavePayload) => void | Promise<boolean>;
 }) {
   const isEdit = entry !== null;
+  const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(() => entry?.date ?? todayISO());
   const [projectId, setProjectId] = useState(() => entry?.projectId ?? projects[0]?.id ?? "");
   const [start, setStart] = useState(() => entry?.span.split("–")[0]?.trim() ?? "09:00");
   const [end, setEnd] = useState(() => entry?.span.split("–")[1]?.trim() ?? "17:30");
   const [description, setDescription] = useState(() => entry?.description ?? "");
 
+  // Re-seed from the entry (or blanks) every time the dialog opens, so a
+  // reopened form never carries over what was typed in a previous session.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) {
+      setDate(entry?.date ?? todayISO());
+      setProjectId(entry?.projectId ?? projects[0]?.id ?? "");
+      setStart(entry?.span.split("–")[0]?.trim() ?? "09:00");
+      setEnd(entry?.span.split("–")[1]?.trim() ?? "17:30");
+      setDescription(entry?.description ?? "");
+    }
+  }
+
   const hours = Math.max(0, toMinutes(end) - toMinutes(start)) / 60;
   const hoursLabel = `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hours`;
 
-  const save = (asDraft: boolean) => {
-    if (!projectId) return;
-    onSave({
-      id: isEdit ? entry.id : undefined,
-      projectId,
-      date,
-      hours,
-      start,
-      end,
-      description,
-      status: asDraft ? "Draft" : isEdit ? entry.status : "Submitted",
-    });
-    onOpenChange(false);
+  const save = async (asDraft: boolean) => {
+    if (!projectId || saving) return;
+    setSaving(true);
+    try {
+      // Dialog stays open until the parent confirms the row is visible in the list.
+      const ok = await onSave({
+        id: isEdit ? entry.id : undefined,
+        projectId,
+        date,
+        hours,
+        start,
+        end,
+        description,
+        status: asDraft ? "Draft" : isEdit ? entry.status : "Submitted",
+      });
+      if (ok !== false) onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -163,11 +184,13 @@ export function EntryDialog({
             Discard
           </Button>
           <span className="flex-1" />
-          <Button variant="secondary" className="h-9 px-4" onClick={() => save(true)}>
-            Save as Draft
+          <Button variant="secondary" className="h-9 px-4" disabled={saving} onClick={() => save(true)}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+            {saving ? "Saving…" : "Save as Draft"}
           </Button>
-          <Button className="h-9 px-4" onClick={() => save(false)}>
-            Save Entry
+          <Button className="h-9 px-4" disabled={saving} onClick={() => save(false)}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+            {saving ? "Saving…" : "Save Entry"}
           </Button>
         </ModalFooter>
       </div>
@@ -177,10 +200,16 @@ export function EntryDialog({
 
 function DatePicker({ value, onValueChange }: { value: string; onValueChange: (iso: string) => void }) {
   const [open, setOpen] = useState(false);
+  // Calendar view follows `value` unless the user is browsing other months.
   const [view, setView] = useState(() => {
     const d = new Date(`${value}T00:00:00`);
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
+  const [prevValue, setPrevValue] = useState(value);
+  if (prevValue !== value) {
+    setPrevValue(value);
+    setView(new Date(new Date(`${value}T00:00:00`).getFullYear(), new Date(`${value}T00:00:00`).getMonth(), 1));
+  }
 
   const changeMonth = (delta: number) =>
     setView((v) => new Date(v.getFullYear(), v.getMonth() + delta, 1));

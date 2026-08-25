@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Pencil, Plus } from "lucide-react";
-import type { ApprovalHistoryEntry, Contributor, ProjectDetail, Task, TaskDetail } from "@/types";
+import type { ApprovalHistoryEntry, Contributor, ProjectDocument, ProjectDetail, Task, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Progress } from "@/components/progress";
 import { StatusPill, statusTone } from "@/components/status-pill";
@@ -15,6 +15,7 @@ import { ContributorsCard } from "./contributors-card";
 import { ApprovalsCard } from "./approvals-card";
 import { TaskBoard } from "@/components/dashboard/tasks/task-board";
 import { NewTaskDialog } from "@/components/dashboard/tasks/new-task-dialog";
+import { DocumentsTab } from "./documents-tab";
 
 export function ProjectDetailView({
   project,
@@ -22,6 +23,7 @@ export function ProjectDetailView({
   taskDetails,
   members,
   approvalHistory = [],
+  documents = [],
   tab,
 }: {
   project: ProjectDetail;
@@ -29,6 +31,7 @@ export function ProjectDetailView({
   taskDetails: Record<string, TaskDetail>;
   members: { id: string; name: string; role: string }[];
   approvalHistory?: ApprovalHistoryEntry[];
+  documents?: ProjectDocument[];
   tab: string;
 }) {
   const [addOpen, setAddOpen] = useState(false);
@@ -64,7 +67,7 @@ export function ProjectDetailView({
           Edit
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg bg-surface px-5 py-3.5">
+      <div className="flex flex-wrap items-center gap-x-10 gap-y-4 rounded-lg bg-surface px-5 py-3.5">
         <Meta label="Client" value={project.client} />
         <Meta label="Project manager" value={project.manager} extra="Approves time sheets" />
         <Meta label="Deadline" value={project.deadline} extra={project.weeksLeft} />
@@ -134,6 +137,9 @@ export function ProjectDetailView({
             onTasksChange={setTaskList}
           />
         </>
+      )}
+      {tab === "documents" && (
+        <DocumentsTab projectId={project.id} initialDocs={documents} />
       )}
       {tab === "approvals" && (
         <ApprovalsCard

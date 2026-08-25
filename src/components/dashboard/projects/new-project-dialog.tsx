@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, FolderPlus, X } from "lucide-react";
+import { FolderPlus, Loader2, X } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { initialsOf } from "@/lib/member-display";
 import type { AvatarTone } from "@/types";
@@ -31,7 +31,8 @@ export function NewProjectDialog({
   onOpenChange: (open: boolean) => void;
   members: { id: string; name: string; role: string }[];
   creating?: boolean;
-  onCreate: (payload: NewProjectPayload) => void | Promise<void>;
+  /** Returns false when creation failed — the dialog stays open for a retry. */
+  onCreate: (payload: NewProjectPayload) => void | Promise<boolean>;
 }) {
   const [name, setName] = useState("");
   const [client, setClient] = useState("");
@@ -64,9 +65,10 @@ export function NewProjectDialog({
   const memberItems = members.map((m) => ({ value: m.id, label: `${m.name} · ${m.role}` }));
   const valid = name.trim() !== "" && client.trim() !== "" && start !== "" && end !== "" && end > start && !!manager;
 
-  const create = () => {
-    if (!valid || !manager) return;
-    onCreate({
+  const create = async () => {
+    if (!valid || !manager || creating) return;
+    // Dialog stays open until the parent confirms the project is in the list.
+    const ok = await onCreate({
       name: name.trim(),
       client: client.trim(),
       description: description.trim() || undefined,
@@ -75,6 +77,7 @@ export function NewProjectDialog({
       managerId,
       memberIds: selectedIds,
     });
+    if (ok !== false) onOpenChange(false);
   };
 
   return (
@@ -173,7 +176,7 @@ export function NewProjectDialog({
           </Button>
           <span className="flex-1" />
           <Button className="h-9 gap-2 px-4" disabled={!valid || creating} onClick={create}>
-            <FolderPlus className="size-4" />
+            {creating ? <Loader2 className="size-4 animate-spin" /> : <FolderPlus className="size-4" />}
             {creating ? "Creating…" : "Create project"}
           </Button>
         </ModalFooter>

@@ -1,11 +1,12 @@
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { milestone, project, projectApproval, projectMember, task, teamMember } from "@/db/schema";
+import { milestone, project, projectApproval, projectDocument, projectMember, task, teamMember } from "@/db/schema";
 import type {
   ApprovalHistoryEntry,
   ApprovalStep,
   Contributor,
   Milestone,
+  ProjectDocument,
   ProjectDetail,
   Task,
   TaskDetail,
@@ -44,6 +45,7 @@ export async function loadProjectDetail(id: string): Promise<{
   taskDetails: Record<string, TaskDetail>;
   members: { id: string; name: string; role: string }[];
   approvalHistory: ApprovalHistoryEntry[];
+  documents: ProjectDocument[];
 } | null> {
   const rows = await db
     .select({
@@ -58,7 +60,7 @@ export async function loadProjectDetail(id: string): Promise<{
   if (!row) return null;
   const p = row.p;
 
-  const [members, milestones, taskRows, approvalRows] = await Promise.all([
+  const [members, milestones, taskRows, approvalRows, docRows] = await Promise.all([
     db
       .select({ id: teamMember.id, name: teamMember.name, role: teamMember.role })
       .from(projectMember)
@@ -81,6 +83,12 @@ export async function loadProjectDetail(id: string): Promise<{
       .leftJoin(teamMember, eq(projectApproval.actorId, teamMember.id))
       .where(eq(projectApproval.projectId, id))
       .orderBy(desc(projectApproval.createdAt)),
+    db
+      .select({ d: projectDocument, uploaderName: teamMember.name })
+      .from(projectDocument)
+      .leftJoin(teamMember, eq(projectDocument.uploadedBy, teamMember.id))
+      .where(eq(projectDocument.projectId, id))
+      .orderBy(desc(projectDocument.createdAt)),
   ]);
 
   let currentFound = false;
@@ -215,11 +223,26 @@ export async function loadProjectDetail(id: string): Promise<{
     }),
   }));
 
+  const documents: ProjectDocument[] = docRows.map((r) => ({
+    id: r.d.id,
+    name: r.d.name,
+    storagePath: r.d.storagePath,
+    mimeType: r.d.mimeType,
+    sizeBytes: r.d.sizeBytes,
+    uploadedBy: r.uploaderName ?? "—",
+    createdAt: new Date(r.d.createdAt).toLocaleDateString("en-US", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }),
+  }));
+
   return {
     project: detail,
     tasks: mappedTasks,
     taskDetails,
     members: members.map((mem) => ({ id: mem.id, name: mem.name, role: mem.role })),
     approvalHistory,
+    documents,
   };
 }

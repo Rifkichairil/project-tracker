@@ -256,3 +256,47 @@ export const projectDocument = pgTable(
   },
   (table) => [index("project_document_project_idx").on(table.projectId)],
 );
+
+/**
+ * Role-based access control. One row per (role, module) pair. Each flag
+ * controls a CRUD verb for that module. The seeded defaults give Admin
+ * full access and Members time-sheets-only.
+ */
+export const permission = pgTable(
+  "permission",
+  {
+    id: text("id").primaryKey(),
+    role: text("role").notNull(),       // e.g. "Admin", "Member", "Manager"
+    module: text("module").notNull(),   // e.g. "timesheets", "projects", "team"
+    canCreate: boolean("can_create").notNull().default(false),
+    canRead: boolean("can_read").notNull().default(false),
+    canUpdate: boolean("can_update").notNull().default(false),
+    canDelete: boolean("can_delete").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("permission_role_module_idx").on(table.role, table.module)],
+);
+
+/**
+ * In-app notifications. One row per notification per user; unread until
+ * the user opens or explicitly marks as read.
+ */
+export const notification = pgTable(
+  "notification",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body"),
+    href: text("href"),          // deep-link to relevant page, e.g. "/projects/abc?tab=approvals"
+    read: boolean("read").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("notification_user_read_idx").on(table.userId, table.read),
+    index("notification_user_idx").on(table.userId),
+  ],
+);

@@ -17,8 +17,9 @@ async function sessionMember() {
 }
 
 /**
- * GET /api/time-entries?from=YYYY-MM-DD&to=YYYY-MM-DD
- * The signed-in member's entries in the range, newest first.
+ * GET /api/time-entries?from=YYYY-MM-DD&to=YYYY-MM-DD&member=<id>
+ * The signed-in member's entries in the range (or another member's when
+ * `member` is passed), newest first.
  */
 export async function GET(request: Request) {
   const member = await sessionMember();
@@ -27,18 +28,21 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const from = searchParams.get("from");
   const to = searchParams.get("to");
+  const memberId = searchParams.get("member") ?? member.id;
 
   const rows = await db
     .select({
       e: timeEntry,
       projectName: project.name,
       client: project.client,
+      memberName: teamMember.name,
     })
     .from(timeEntry)
     .innerJoin(project, eq(timeEntry.projectId, project.id))
+    .innerJoin(teamMember, eq(timeEntry.memberId, teamMember.id))
     .where(
       and(
-        eq(timeEntry.memberId, member.id),
+        eq(timeEntry.memberId, memberId),
         from ? gte(timeEntry.workDate, from) : undefined,
         to ? lte(timeEntry.workDate, to) : undefined,
       ),

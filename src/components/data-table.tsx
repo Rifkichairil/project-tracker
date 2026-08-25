@@ -52,7 +52,9 @@ export function DataTable({
           </div>
         ))}
       </div>
-      <div className="divide-y divide-line">{visible}</div>
+      <div className="divide-y divide-line [&>*]:animate-in [&>*]:fade-in-0 [&>*]:slide-in-from-bottom-1 [&>*]:duration-200 motion-reduce:[&>*]:animate-none">
+        {visible}
+      </div>
       <div className="flex items-center justify-between border-t border-line px-5 py-3 font-mono text-[11px]">
         {paginated ? (
           <>

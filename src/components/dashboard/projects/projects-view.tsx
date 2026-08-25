@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownAZ, ArrowUpAZ, Check, ChevronDown, Download, Plus, Search } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Check, ChevronDown, Download, Loader2, Plus, Search } from "lucide-react";
 import type { Project, ProjectStatus } from "@/types";
 import { initialsOf, toneFor } from "@/lib/member-display";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toaster";
+import { usePermissions } from "@/hooks/use-permissions";
 import { FilterSelect } from "@/components/ui/filter-select";
 import {
   DropdownMenu,
@@ -52,6 +54,8 @@ function toProject(row: ApiProject): Project {
 }
 
 export function ProjectsView() {
+  const { toast } = useToast();
+  const { can } = usePermissions();
   const [projects, setProjects] = useState<Project[]>([]);
   const [managers, setManagers] = useState<string[]>([]);
   const [teamOptions, setTeamOptions] = useState<{ id: string; name: string; role: string }[]>([]);
@@ -61,18 +65,24 @@ export function ProjectsView() {
   const [sortAsc, setSortAsc] = useState(true);
   const [newOpen, setNewOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/projects");
-    if (!res.ok) return;
-    const data = (await res.json()) as { projects: ApiProject[] };
-    setProjects(data.projects.map(toProject));
-    setManagers([...new Set(data.projects.map((p) => p.managerName).filter(Boolean))] as string[]);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/projects");
+      if (!res.ok) return;
+      const data = (await res.json()) as { projects: ApiProject[] };
+      setProjects(data.projects.map(toProject));
+      setManagers([...new Set(data.projects.map((p) => p.managerName).filter(Boolean))] as string[]);
 
-    const teamRes = await fetch("/api/team/members");
-    if (teamRes.ok) {
-      const teamData = (await teamRes.json()) as { members: { id: string; name: string; role: string }[] };
-      setTeamOptions(teamData.members.map((m) => ({ id: m.id, name: m.name, role: m.role })));
+      const teamRes = await fetch("/api/team/members");
+      if (teamRes.ok) {
+        const teamData = (await teamRes.json()) as { members: { id: string; name: string; role: string }[] };
+        setTeamOptions(teamData.members.map((m) => ({ id: m.id, name: m.name, role: m.role })));
+      }
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -80,6 +90,7 @@ export function ProjectsView() {
     load();
   }, [load]);
 
+  // Order: create → refresh list → close dialog → delayed toast.
   async function handleCreate(payload: NewProjectPayload) {
     setCreating(true);
     try {
@@ -90,11 +101,13 @@ export function ProjectsView() {
       });
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
-        alert(data.error ?? "Failed to create the project.");
-        return;
+        toast({ variant: "error", title: data.error ?? "Failed to create the project." });
+        return false;
       }
       setNewOpen(false);
       await load();
+      setTimeout(() => toast({ title: "Project created" }), 250);
+      return true;
     } finally {
       setCreating(false);
     }
@@ -127,10 +140,12 @@ export function ProjectsView() {
               <Download className="size-4" />
               Export
             </Button>
-            <Button className="h-9 gap-2 px-3.5" onClick={() => setNewOpen(true)}>
-              <Plus className="size-4" />
-              New Project
-            </Button>
+            {can("projects", "canCreate") && (
+              <Button className="h-9 gap-2 px-3.5" onClick={() => setNewOpen(true)}>
+                <Plus className="size-4" />
+                New Project
+              </Button>
+            )}
           </>
         }
       />
@@ -183,8 +198,16 @@ export function ProjectsView() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <ProjectsTable projects={visible} />
-      {projects.length === 0 && <p className="px-1 text-sm text-ink-muted">Loading projects…</p>}
+      <div className="relative">
+        <ProjectsTable projects={visible} />
+        {loading && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 rounded-lg bg-surface/70 backdrop-blur-[2px]">
+            <Loader2 className="size-6 animate-spin text-accent-strong" />
+            <span className="font-mono text-[11px] uppercase tracking-wide text-ink-2">Loading…</span>
+          </div>
+        )}
+      </div>
+      {projects.length === 0 && !loading && <p className="px-1 text-sm text-ink-muted">No projects yet — create one to get started.</p>}
       <NewProjectDialog
         open={newOpen}
         onOpenChange={setNewOpen}

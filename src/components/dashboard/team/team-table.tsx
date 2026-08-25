@@ -13,7 +13,7 @@ const STATUS = "w-[120px] shrink-0";
 const LAST = "w-[130px] shrink-0";
 const ACTIONS = "w-[88px] shrink-0";
 
-export function TeamTable({ teamMembers, onEdit, onDelete }: { teamMembers: Member[]; onEdit: (member: Member) => void; onDelete: (member: Member) => void }) {
+export function TeamTable({ teamMembers, onEdit, onDelete, canUpdate = true, canDelete = true }: { teamMembers: Member[]; onEdit: (member: Member) => void; onDelete: (member: Member) => void; canUpdate?: boolean; canDelete?: boolean }) {
   return (
     <DataTable
       headers={[
@@ -37,12 +37,16 @@ export function TeamTable({ teamMembers, onEdit, onDelete }: { teamMembers: Memb
           </div>
           <span className={`${LAST} text-[12.5px] text-ink-2`}>{m.lastActive}</span>
           <div className={`${ACTIONS} flex items-center justify-end gap-1`}>
-            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-ink" aria-label="Edit member" onClick={() => onEdit(m)}>
-              <Pencil className="size-[15px]" />
-            </Button>
-            <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-danger" aria-label="Delete member" onClick={() => onDelete(m)}>
-              <Trash2 className="size-[15px]" />
-            </Button>
+            {canUpdate && (
+              <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-ink" aria-label="Edit member" onClick={() => onEdit(m)}>
+                <Pencil className="size-[15px]" />
+              </Button>
+            )}
+            {canDelete && (
+              <Button variant="ghost" size="icon" className="size-[30px] text-ink-muted hover:bg-well hover:text-danger" aria-label="Delete member" onClick={() => onDelete(m)}>
+                <Trash2 className="size-[15px]" />
+              </Button>
+            )}
           </div>
         </div>
       ))}

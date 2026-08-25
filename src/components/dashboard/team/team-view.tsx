@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownAZ, ArrowUpAZ, Check, ChevronDown, Download, Plus, Search } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Check, ChevronDown, Download, Loader2, Plus, Search } from "lucide-react";
 import { ROLES, MEMBER_STATUSES } from "@/types";
 import type { Member, Role, MemberStatus } from "@/types";
 import { initialsOf, lastActiveLabel, toneFor } from "@/lib/member-display";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toaster";
+import { usePermissions } from "@/hooks/use-permissions";
 import { FilterSelect } from "@/components/ui/filter-select";
 import {
   DropdownMenu,
@@ -44,6 +46,8 @@ function toMember(row: MemberRow, index: number): Member {
 }
 
 export function TeamView() {
+  const { toast } = useToast();
+  const { can } = usePermissions();
   const [members, setMembers] = useState<Member[]>([]);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<Role | null>(null);
@@ -53,12 +57,18 @@ export function TeamView() {
   const [newOpen, setNewOpen] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
   const [deleting, setDeleting] = useState<Member | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/team/members");
-    if (!res.ok) return;
-    const data = (await res.json()) as { members: MemberRow[] };
-    setMembers(data.members.map(toMember));
+    setLoading(true);
+    try {
+      const res = await fetch("/api/team/members");
+      if (!res.ok) return;
+      const data = (await res.json()) as { members: MemberRow[] };
+      setMembers(data.members.map(toMember));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -110,10 +120,12 @@ export function TeamView() {
               <Download className="size-4" />
               Export
             </Button>
-            <Button className="h-9 gap-2 px-3.5" onClick={() => setNewOpen(true)}>
-              <Plus className="size-4" />
-              New member
-            </Button>
+            {can("team", "canCreate") && (
+              <Button className="h-9 gap-2 px-3.5" onClick={() => setNewOpen(true)}>
+                <Plus className="size-4" />
+                New member
+              </Button>
+            )}
           </>
         }
       />
@@ -172,8 +184,22 @@ export function TeamView() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <TeamTable teamMembers={visible} onEdit={(m) => setEditing(m)} onDelete={(m) => setDeleting(m)} />
-      {members.length === 0 && <p className="px-1 text-sm text-ink-muted">Loading members…</p>}
+      <div className="relative">
+        <TeamTable
+          teamMembers={visible}
+          onEdit={(m) => setEditing(m)}
+          onDelete={(m) => setDeleting(m)}
+          canUpdate={can("team", "canUpdate")}
+          canDelete={can("team", "canDelete")}
+        />
+        {loading && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 rounded-lg bg-surface/70 backdrop-blur-[2px]">
+            <Loader2 className="size-6 animate-spin text-accent-strong" />
+            <span className="font-mono text-[11px] uppercase tracking-wide text-ink-2">Loading…</span>
+          </div>
+        )}
+      </div>
+      {members.length === 0 && !loading && <p className="px-1 text-sm text-ink-muted">No members yet — invite one to get started.</p>}
       <NewMemberDialog
         open={newOpen}
         onOpenChange={setNewOpen}
@@ -192,8 +218,8 @@ export function TeamView() {
               error?: string;
             };
             if (!res.ok) {
-              alert(data.error ?? "Failed to create invite.");
-              return;
+              toast({ variant: "error", title: data.error ?? "Failed to create invite." });
+              return false;
             }
             setNewOpen(false);
             load();
@@ -205,6 +231,7 @@ export function TeamView() {
               code: data.member?.inviteCode ?? null,
               emailSent: data.emailSent ?? false,
             });
+            return true;
           } finally {
             setInviting(false);
           }

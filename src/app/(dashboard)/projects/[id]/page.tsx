@@ -22,6 +22,7 @@ export default async function ProjectPage({
       taskDetails={loaded.taskDetails}
       members={loaded.members}
       approvalHistory={loaded.approvalHistory}
+      documents={loaded.documents}
       tab={tab ?? "overview"}
     />
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, KeyRound, Mail, Send } from "lucide-react";
+import { Check, ChevronDown, KeyRound, Loader2, Mail, Send } from "lucide-react";
 import { Select } from "radix-ui";
 import { Field, WellInput } from "@/components/field";
 import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
@@ -30,7 +30,7 @@ export function NewMemberDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onInvite: (name: string, email: string, role: Role) => void | Promise<void>;
+  onInvite: (name: string, email: string, role: Role) => void | Promise<boolean>;
   inviting?: boolean;
 }) {
   const [name, setName] = useState("");
@@ -115,9 +115,12 @@ export function NewMemberDialog({
           <Button
             className="h-9 gap-2 px-4"
             disabled={inviting || !name.trim() || !email.trim()}
-            onClick={() => onInvite(name, email, role)}
+            onClick={async () => {
+              // Dialog stays open until the parent confirms the member is in the list.
+              if ((await onInvite(name, email, role)) !== false) onOpenChange(false);
+            }}
           >
-            <Send className="size-4" />
+            {inviting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             {inviting ? "Inviting…" : "Invite member"}
           </Button>
         </ModalFooter>

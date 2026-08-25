@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Send } from "lucide-react";
 import { Modal, ModalFooter } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toaster";
 
 export function InviteSentDialog({
   open,
@@ -22,8 +23,16 @@ export function InviteSentDialog({
   emailSent?: boolean;
   memberId?: string | null;
 }) {
+  const { toast } = useToast();
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
+
+  // Reset the re-sent flag each time the dialog opens for a new invite.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) setResent(false);
+  }
 
   async function handleResend() {
     if (!memberId) return;
@@ -36,9 +45,10 @@ export function InviteSentDialog({
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        alert(data.error ?? "Failed to resend the invite email.");
+        toast({ variant: "error", title: data.error ?? "Failed to resend the invite email." });
         return;
       }
+      toast({ title: "Invite email re-sent" });
       setResent(true);
     } finally {
       setResending(false);

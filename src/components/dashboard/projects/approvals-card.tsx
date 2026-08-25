@@ -9,6 +9,7 @@ import { initialsOf, toneFor } from "@/lib/member-display";
 import { Avatar } from "@/components/avatar";
 import { StatusPill } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toaster";
 
 const ACTION_META: Record<ApprovalHistoryEntry["action"], { label: string; cls: string; icon: typeof Check }> = {
   submitted: { label: "Submitted", cls: "bg-accent-soft text-accent-strong", icon: FileCheck },
@@ -35,6 +36,7 @@ export function ApprovalsCard({
   history?: ApprovalHistoryEntry[];
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [note, setNote] = useState("");
   const [acting, setActing] = useState<"approved" | "rejected" | null>(null);
   const fullyApproved = current >= chain.length - 1;
@@ -50,10 +52,11 @@ export function ApprovalsCard({
       });
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
-        alert(data.error ?? "Failed to record the action.");
+        toast({ variant: "error", title: data.error ?? "Failed to record the action." });
         return;
       }
       setNote("");
+      toast({ title: `Request ${action}.` });
       router.refresh();
     } finally {
       setActing(null);
