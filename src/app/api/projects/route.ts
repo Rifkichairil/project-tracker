@@ -44,13 +44,18 @@ export async function GET() {
   );
 
   return NextResponse.json({
-    projects: projects.map((p) => ({
-      ...p,
-      managerName: p.managerId ? (memberNames.get(p.managerId) ?? null) : null,
-      members: memberships.filter((x) => x.projectId === p.id),
-      milestones: projectMilestones.filter((x) => x.projectId === p.id),
-      tasks: projectTasks.filter((x) => x.projectId === p.id),
-    })),
+    projects: projects.map((p) => {
+      const pTasks = projectTasks.filter((x) => x.projectId === p.id);
+      const done = pTasks.filter((t) => t.column === "done").length;
+      return {
+        ...p,
+        managerName: p.managerId ? (memberNames.get(p.managerId) ?? null) : null,
+        members: memberships.filter((x) => x.projectId === p.id),
+        milestones: projectMilestones.filter((x) => x.projectId === p.id),
+        tasks: pTasks,
+        progress: pTasks.length > 0 ? Math.round((done / pTasks.length) * 100) : 0,
+      };
+    }),
   });
 }
 
@@ -96,7 +101,6 @@ export async function POST(request: Request) {
       startDate: body.startDate,
       endDate: body.endDate,
       managerId: body.managerId || null,
-      progress: body.progress ?? 0,
     })
     .returning();
 

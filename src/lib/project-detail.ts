@@ -117,7 +117,7 @@ export async function loadProjectDetail(id: string): Promise<{
     client: p.client,
     fullTitle: `${p.client} — ${p.name}`,
     dates: `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}`,
-    progress: p.progress, // ponytail: derive from task completion once timesheets exist
+    progress: taskRows.length > 0 ? Math.round((tasksDone / taskRows.length) * 100) : 0,
     team: contributors.slice(0, 3).map((c) => ({ initials: c.initials, tone: c.tone })),
     teamMore: contributors.length > 3 ? `+${contributors.length - 3}` : "",
     status: p.status as ProjectDetail["status"],

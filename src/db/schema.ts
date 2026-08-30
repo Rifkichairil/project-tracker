@@ -81,8 +81,8 @@ export const teamMember = pgTable(
 );
 
 /**
- * Projects. `progress` is stored until the Tasks module is DB-backed, after
- * which it should be derived from task completion counts instead.
+ * Projects. `progress` is derived from task completion counts — see
+ * loadProjectDetail and GET /api/projects.
  */
 export const project = pgTable(
   "project",
@@ -96,7 +96,6 @@ export const project = pgTable(
     endDate: date("end_date").notNull(),
     managerId: text("manager_id").references(() => teamMember.id, { onDelete: "set null" }),
     approvalCurrent: integer("approval_current").notNull().default(0), // index into APPROVAL_CHAIN
-    progress: integer("progress").notNull().default(0), // ponytail: manual until tasks are DB-backed
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -1,10 +1,13 @@
 "use client";
 
-import { Check, ChevronDown, Pencil, Send, Trash2, X } from "lucide-react";
-import type { TaskDetail } from "@/types";
+import { Check, ChevronDown, Loader2, Pencil, Send, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { Select } from "radix-ui";
+import type { ColumnId, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Modal, ModalFooter } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { COLUMNS } from "./task-board";
 
 const PRIO_BADGE: Record<string, string> = {
   High: "bg-danger-soft text-danger",
@@ -12,18 +15,51 @@ const PRIO_BADGE: Record<string, string> = {
   Low: "bg-sage-soft text-sage",
 };
 
+const selectContentClass =
+  "z-50 rounded-md border border-line bg-surface p-1.5 text-ink shadow-2xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+
 export function TaskDetailDialog({
   open,
   onOpenChange,
   task,
   onEdit,
+  onDeleteRequest,
+  onMoveTask,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task: TaskDetail | null;
   onEdit: () => void;
+  onDeleteRequest: () => void;
+  onMoveTask: (taskId: string, column: ColumnId) => Promise<boolean>;
 }) {
   const pic = (task?.team.find((m) => m.isPic) ?? task?.team[0])!;
+  const [column, setColumn] = useState<ColumnId>("backlog");
+  const [saving, setSaving] = useState(false);
+
+  // Seed the dropdown from the task's status whenever the dialog opens (a
+  // fresh opener means a fresh task, e.g. after an edit saved on the DB).
+  const [prevOpen, setPrevOpen] = useState(open);
+  const currentColumn = (COLUMNS.find((c) => c.name === task?.status)?.id ??
+    task?.column ??
+    "backlog") as ColumnId;
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) setColumn(currentColumn);
+  }
+
+  const dirty = column !== currentColumn;
+
+  const saveStatus = async () => {
+    if (!task || !dirty || saving) return;
+    setSaving(true);
+    try {
+      if ((await onMoveTask(task.id, column)) !== false) onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       {task && (
@@ -50,12 +86,42 @@ export function TaskDetailDialog({
             </div>
             <div className="grid gap-1.5">
               <span className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">Status · kanban column</span>
-              <div className="flex h-10 items-center rounded-md bg-well px-3">
-                <span className="mr-2.5 size-2 rounded-full bg-accent-strong" />
-                <span className="text-sm text-ink">{task.status}</span>
-                <span className="flex-1" />
-                <span className="font-mono text-[11px] text-ink-muted">move to update the board</span>
-                <ChevronDown className="ml-2 size-[15px] text-ink-2" />
+              <div className="flex items-center gap-2.5">
+                <Select.Root value={column} onValueChange={(c) => setColumn(c as ColumnId)}>
+                  <Select.Trigger className="flex h-10 flex-1 items-center justify-between gap-2 rounded-md bg-well px-3 text-sm text-ink outline-none">
+                    <div className="flex items-center gap-2.5">
+                      <span className="size-2 rounded-full bg-accent-strong" />
+                      <Select.Value />
+                    </div>
+                    <Select.Icon>
+                      <ChevronDown className="size-[15px] shrink-0 text-ink-2" />
+                    </Select.Icon>
+                  </Select.Trigger>
+                  <Select.Portal>
+                    <Select.Content className={selectContentClass} position="popper" sideOffset={4}>
+                      <Select.Viewport>
+                        {COLUMNS.map((c) => (
+                          <Select.Item
+                            key={c.id}
+                            value={c.id}
+                            className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink outline-none select-none data-highlighted:bg-well"
+                          >
+                            <Select.ItemText>{c.name}</Select.ItemText>
+                            <Select.ItemIndicator>
+                              <Check className="size-4 text-accent-strong" />
+                            </Select.ItemIndicator>
+                          </Select.Item>
+                        ))}
+                      </Select.Viewport>
+                    </Select.Content>
+                  </Select.Portal>
+                </Select.Root>
+                {dirty && (
+                  <Button className="h-10 gap-2 px-4" disabled={saving} onClick={saveStatus}>
+                    {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                    {saving ? "Saving…" : "Save status"}
+                  </Button>
+                )}
               </div>
             </div>
             <div className="grid gap-1.5">
@@ -107,7 +173,12 @@ export function TaskDetailDialog({
             </div>
           </div>
           <ModalFooter>
-            <Button variant="secondary" className="h-9 gap-2 px-4 bg-transparent text-danger hover:bg-danger-soft/60">
+            <Button
+              variant="secondary"
+              className="h-9 gap-2 px-4 bg-transparent text-danger hover:bg-danger-soft/60"
+              disabled={saving}
+              onClick={onDeleteRequest}
+            >
               <Trash2 className="size-4" />
               Delete
             </Button>
@@ -115,6 +186,7 @@ export function TaskDetailDialog({
             <Button
               variant="secondary"
               className="h-9 gap-2 px-4"
+              disabled={saving}
               onClick={() => {
                 onOpenChange(false);
                 onEdit();
@@ -122,10 +194,6 @@ export function TaskDetailDialog({
             >
               <Pencil className="size-4" />
               Edit task
-            </Button>
-            <Button className="h-9 gap-2 px-4" onClick={() => onOpenChange(false)}>
-              <Check className="size-4" />
-              Move to Done
             </Button>
           </ModalFooter>
         </div>

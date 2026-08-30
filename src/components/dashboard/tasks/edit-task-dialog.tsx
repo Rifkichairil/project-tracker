@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check, ChevronDown } from "lucide-react";
+import { Calendar, Check, ChevronDown, Loader2 } from "lucide-react";
 import { Popover, Select } from "radix-ui";
 import { initialsOf, toneFor } from "@/lib/member-display";
 import type { ColumnId, TaskDetail } from "@/types";
@@ -27,9 +27,10 @@ export function EditTaskDialog({
   onOpenChange: (open: boolean) => void;
   members?: { id: string; name: string; role: string }[];
   task: TaskDetail | null;
-  onSave: (task: TaskDetail) => void;
+  onSave: (task: TaskDetail) => Promise<boolean>;
 }) {
   const teamMembers = members;
+  const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState("");
   const [statusId, setStatusId] = useState<ColumnId>("backlog");
   const [priority, setPriority] = useState<TaskDetail["priority"]>("Medium");
@@ -64,7 +65,8 @@ export function EditTaskDialog({
   // Mock tasks may list members absent from the team menu — keep those untouched.
   const knownNames = new Set(teamMembers.map((m) => m.name));
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const team = [
       {
         ref: { initials: initialsOf(pic?.name ?? "?"), tone: toneFor(0) },
@@ -84,7 +86,7 @@ export function EditTaskDialog({
           selected: teamIds.includes(m.name),
         })),
     ];
-    onSave({
+    const updated: TaskDetail = {
       ...task,
       title: title.trim() || task.title,
       status: columnLabel,
@@ -95,8 +97,15 @@ export function EditTaskDialog({
       description,
       team,
       teamSize: team.filter((m) => m.selected).length,
-    });
-    onOpenChange(false);
+    };
+    setSaving(true);
+    try {
+      // Dialog stays open until the parent confirms the row is saved on the DB.
+      const ok = await onSave(updated);
+      if (ok !== false) onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -280,12 +289,12 @@ export function EditTaskDialog({
           </div>
         </div>
         <ModalFooter>
-          <Button variant="secondary" className="h-9 px-4" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" className="h-9 px-4" disabled={saving} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button className="h-9 gap-2 px-4" onClick={save}>
-            <Check className="size-4" />
-            Save changes
+          <Button className="h-9 gap-2 px-4" disabled={saving} onClick={save}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+            {saving ? "Saving…" : "Save changes"}
           </Button>
         </ModalFooter>
       </div>

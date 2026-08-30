@@ -47,8 +47,6 @@ export function ProjectDetailView({
   const router = useRouter();
   const { toast } = useToast();
   const [newTaskOpen, setNewTaskOpen] = useState(false);
-  const [taskList, setTaskList] = useState<Task[] | null>(null);
-  const boardTasks = taskList ?? tasks;
   const [milestones, setMilestones] = useState<Milestone[]>(project.milestones);
   const [pendingTarget, setPendingTarget] = useState<Milestone | null>(null);
   const [moveBusy, setMoveBusy] = useState(false);
@@ -82,6 +80,90 @@ export function ProjectDetailView({
       setMoveBusy(false);
       setPendingTarget(null);
     }
+  };
+
+  // Task mutations hit the DB then revalidate; a refresh replaces the mocked
+  // tab state, so flipped optimistic cards never linger.
+  const saveTask = async (updated: TaskDetail) => {
+    const res = await fetch(`/api/projects/${project.id}/tasks/${updated.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: updated.title,
+        description: updated.description,
+        priority: updated.priority,
+        column: updated.column,
+        dueDate: isoOf(updated.dueFull),
+        picId: updated.team.find((m) => m.isPic)?.name
+          ? (members.find((m) => m.name === updated.team.find((x) => x.isPic)?.name)?.id ?? undefined)
+          : undefined,
+        teamIds: updated.team
+          .filter((m) => m.selected && !m.isPic)
+          .map((m) => members.find((x) => x.name === m.name)?.id ?? "")
+          .filter(Boolean),
+      }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast({ variant: "error", title: j.error ?? "Failed to update task" });
+      return false;
+    }
+    router.refresh();
+    setTimeout(() => toast({ title: "Task updated" }), 250);
+    return true;
+  };
+
+  const deleteTask = async (taskId: string) => {
+    const res = await fetch(`/api/projects/${project.id}/tasks/${taskId}`, {
+      method: "DELETE",
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast({ variant: "error", title: j.error ?? "Failed to delete task" });
+      return false;
+    }
+    router.refresh();
+    setTimeout(() => toast({ title: "Task deleted" }), 250);
+    return true;
+  };
+
+  const reorderTasks = async (column: string, taskIds: string[]) => {
+    const res = await fetch(`/api/projects/${project.id}/tasks/reorder`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ column, taskIds }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      toast({ variant: "error", title: j.error ?? "Failed to reorder tasks" });
+      return false;
+    }
+    setTimeout(() => toast({ title: "Task order saved" }), 250);
+    router.refresh();
+    return true;
+  };
+
+  const moveTask = async (taskId: string, column: string) => {
+    const res = await fetch(`/api/projects/${project.id}/tasks/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ column }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast({
+        variant: "error",
+        title: j.error ?? "Failed to move task",
+        description: column === "done" ? "Task stays in its current column." : undefined,
+      });
+      return false;
+    }
+    router.refresh();
+    setTimeout(
+      () => toast({ title: column === "done" ? "Task moved to Done" : "Task moved" }),
+      250,
+    );
+    return true;
   };
 
   return (
@@ -181,10 +263,14 @@ export function ProjectDetailView({
             </Button>
           </div>
           <TaskBoard
-            tasks={boardTasks}
+            key={tasks.map((t) => t.id).join("|")}
+            tasks={tasks}
             taskDetails={taskDetails}
             members={members}
-            onTasksChange={setTaskList}
+            onSaveTask={saveTask}
+            onDeleteTask={deleteTask}
+            onMoveTask={moveTask}
+            onReorder={reorderTasks}
           />
         </>
       )}
@@ -257,6 +343,14 @@ export function ProjectDetailView({
       </Modal>
     </div>
   );
+}
+
+/** Display "Dec 2, 2024" → ISO "2024-12-02" for the DB date column; "" when unparseable. */
+function isoOf(display: string): string | null {
+  const d = new Date(display);
+  return Number.isNaN(d.getTime())
+    ? null
+    : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function Meta({ label, value, extra }: { label: string; value: string; extra?: string }) {

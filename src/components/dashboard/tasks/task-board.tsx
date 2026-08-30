@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
 import type { ColumnId, Task, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { cn } from "@/lib/utils";
 import { TaskDetailDialog } from "./task-detail-dialog";
 import { EditTaskDialog } from "./edit-task-dialog";
+import { DeleteTaskDialog } from "./delete-task-dialog";
 
 export const COLUMNS: { id: ColumnId; name: string }[] = [
   { id: "backlog", name: "Backlog" },
@@ -21,12 +22,22 @@ const PRIO: Record<Task["priority"], string> = {
   Low: "bg-sage-soft text-sage",
 };
 
-function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
+function TaskCard({ task, onOpen, onDragStart }: {
+  task: Task;
+  onOpen: (task: Task) => void;
+  onDragStart: (taskId: string) => void;
+}) {
   return (
     <button
       type="button"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/task-id", task.id);
+        e.dataTransfer.effectAllowed = "move";
+        onDragStart(task.id);
+      }}
       onClick={() => onOpen(task)}
-      className="grid gap-3 rounded-lg bg-surface p-4 text-left ring-1 ring-line transition-shadow hover:ring-accent-strong/40"
+      className="grid w-full gap-3 rounded-lg bg-surface p-4 text-left ring-1 ring-line transition-shadow hover:ring-accent-strong/40 cursor-grab active:cursor-grabbing"
     >
       <p className="text-[13px] leading-snug text-ink">{task.title}</p>
       <div className="flex items-center justify-between">
@@ -46,54 +57,183 @@ function TaskCard({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }
   );
 }
 
+/** One pending drop: insert `index` cards deep into `col`. */
+type DragOver = { col: ColumnId; index: number };
+
 export function TaskBoard({
   tasks,
   taskDetails = {},
   members = [],
-  extraDetails,
-  onTasksChange,
+  onSaveTask,
+  onDeleteTask,
+  onMoveTask,
+  onReorder,
 }: {
   tasks: Task[];
   taskDetails?: Record<string, TaskDetail>;
   members?: { id: string; name: string; role: string }[];
-  extraDetails?: Record<string, TaskDetail>;
-  onTasksChange?: (tasks: Task[]) => void;
+  onSaveTask: (task: TaskDetail) => Promise<boolean>;
+  onDeleteTask: (taskId: string) => Promise<boolean>;
+  onMoveTask: (taskId: string, column: ColumnId) => Promise<boolean>;
+  onReorder: (column: ColumnId, taskIds: string[]) => Promise<boolean>;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [overrides, setOverrides] = useState<Record<string, TaskDetail>>({});
-  const allDetails = { ...taskDetails, ...extraDetails, ...overrides };
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<DragOver | null>(null);
+  const [order, setOrder] = useState<Record<ColumnId, string[]> | null>(null);
+  const dragId = useRef<string | null>(null);
+
+  // Cards render from the optimistic local order when one exists; otherwise the
+  // server data is authoritative. A `null` order means "never reordered here".
+  const colTaskIds = (col: ColumnId) => {
+    const src = order ? order[col] ?? [] : tasks.filter((t) => t.column === col);
+    return src.map((id) => tasks.find((t) => t.id === id)).filter((t): t is Task => !!t);
+  };
+
+  // Compute the new column order for a drop at `index`, apply it optimistically,
+  // then persist in the background. The parent reverts on failure.
+  const dropAt = async (col: ColumnId, index: number) => {
+    setDragOver(null);
+    const id = dragId.current;
+    dragId.current = null;
+    if (!id) return;
+    const moving = tasks.find((t) => t.id === id);
+    if (!moving) return;
+
+    const colTasks = colTaskIds(col);
+    const without = colTasks.filter((t) => t.id !== id);
+    let at = index;
+    const origIdx = colTasks.findIndex((t) => t.id === id);
+    // The indicator counts the card still at its home slot; if it sat before
+    // the drop point, that slot is already gone once we insert.
+    if (origIdx !== -1 && origIdx < at) at -= 1;
+    at = Math.max(0, Math.min(at, without.length));
+
+    const arr = [...without.slice(0, at), moving, ...without.slice(at)];
+    const newIds = arr.map((t) => t.id);
+    const same = colTasks.length === newIds.length && colTasks.every((t, i) => t.id === newIds[i]);
+    if (same) return; // no-op — dropped back into its own position
+
+    // Apply instantly so the board feels synchronous; revert if the server
+    // rejects it (a failed reorder must leave the board back on the truth).
+    const prev = order;
+    const empty: Record<ColumnId, string[]> = { backlog: [], todo: [], "in-progress": [], done: [] };
+    setOrder((cur) => {
+      const next: Record<ColumnId, string[]> = { ...empty, ...(cur ?? {}) };
+      COLUMNS.forEach((c) => {
+        next[c.id] = next[c.id].filter((tid) => tid !== id);
+      });
+      next[col] = newIds;
+      return next;
+    });
+    const ok = await onReorder(col, newIds);
+    if (!ok) setOrder(prev); // restore the pre-drop layout
+  };
+
+  const over = (col: ColumnId, index: number) =>
+    (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault(); // required — without it drop never fires
+      setDragOver({ col, index });
+    };
+
   return (
-    <>
-      <div className="grid grid-cols-4 items-start gap-4">
-        {COLUMNS.map((col) => {
-          const colTasks = tasks.filter((t) => t.column === col.id);
-          return (
-            <div key={col.id} className="grid content-start gap-2 rounded-lg bg-surface p-3">
-              <div className="flex items-center gap-2 px-1 py-1">
-                <span className="text-[13.5px] font-medium text-ink">{col.name}</span>
-                <span className="flex size-5 items-center justify-center rounded-full bg-well font-mono text-[10.5px] text-ink-2">
-                  {colTasks.length}
-                </span>
-                <span className="flex-1" />
-                <ChevronDown className="size-[13px] text-ink-muted" />
-              </div>
-              {colTasks.map((t) => (
-                <TaskCard key={t.id} task={t} onOpen={(t) => setSelectedId(t.id)} />
-              ))}
+    <div
+      className="grid grid-cols-4 items-start gap-4"
+      onDragEnd={() => {
+        setDragOver(null);
+        dragId.current = null;
+      }}
+    >
+      {COLUMNS.map((col) => {
+        const colTasks = colTaskIds(col.id);
+        const isOver = dragOver?.col === col.id;
+        return (
+          <div
+            key={col.id}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setDragOver((cur) => (cur?.col === col.id ? null : cur));
+              }
+            }}
+            className={cn(
+              "grid content-start gap-2 rounded-lg bg-surface p-3 transition-colors",
+              isOver && "bg-accent-soft/40",
+            )}
+          >
+            <div className="flex items-center gap-2 px-1 py-1">
+              <span className="text-[13.5px] font-medium text-ink">{col.name}</span>
+              <span className="flex size-5 items-center justify-center rounded-full bg-well font-mono text-[10.5px] text-ink-2">
+                {colTasks.length}
+              </span>
+              <span className="flex-1" />
+              <ChevronDown className="size-[13px] text-ink-muted" />
             </div>
-          );
-        })}
-      </div>
+            {colTasks.map((t, i) => (
+              <div key={t.id} className="relative w-full">
+                {isOver && dragOver.index === i && <InsertLine />}
+                <div
+                  className="w-full"
+                  onDragOver={over(col.id, i)}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                      setDragOver((cur) => (cur?.col === col.id && cur.index === i ? null : cur));
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    dropAt(col.id, i);
+                  }}
+                >
+                  <TaskCard
+                    task={t}
+                    onOpen={(t) => setSelectedId(t.id)}
+                    onDragStart={(id) => (dragId.current = id)}
+                  />
+                </div>
+                {isOver && dragOver.index === i + 1 && <InsertLine />}
+              </div>
+            ))}
+            {/* Trailing zone: append below the last card, or the whole column when empty. */}
+            <div
+              onDragOver={over(col.id, colTasks.length)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setDragOver((cur) => (cur?.col === col.id ? null : cur));
+                }
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                dropAt(col.id, colTasks.length);
+              }}
+              className={cn("min-h-4", isOver && dragOver.index === colTasks.length && "relative")}
+            >
+              {isOver && dragOver.index === colTasks.length && <InsertLine />}
+            </div>
+          </div>
+        );
+      })}
+
       <TaskDetailDialog
         open={selectedId !== null}
         onOpenChange={(open) => !open && setSelectedId(null)}
-        task={selectedId ? allDetails[selectedId] ?? null : null}
+        task={selectedId ? taskDetails[selectedId] ?? null : null}
         onEdit={() => {
           setEditId(selectedId);
           setEditing(true);
         }}
+        onDeleteRequest={() => {
+          const id = selectedId;
+          setSelectedId(null); // close detail — the confirm dialog takes over
+          setDeletingId(id);
+        }}
+        onMoveTask={onMoveTask}
+      />
+      <DeleteTaskDialog
+        task={deletingId ? taskDetails[deletingId] ?? null : null}
+        onOpenChange={(open) => !open && setDeletingId(null)}
+        onConfirm={onDeleteTask}
       />
       <EditTaskDialog
         open={editing}
@@ -102,32 +242,15 @@ export function TaskBoard({
           if (!open) setSelectedId(editId); // reopen detail after edit closes
         }}
         members={members}
-        task={editId ? allDetails[editId] ?? null : null}
-        onSave={(updated) => {
-          if (!editId) return;
-          setOverrides((prev) => ({ ...prev, [editId]: updated }));
-          onTasksChange?.(
-            tasks.map((t) =>
-              t.id === editId
-                ? { ...t, ...pickCardFields(updated) }
-                : t,
-            ),
-          );
-        }}
+        task={editId ? taskDetails[editId] ?? null : null}
+        onSave={onSaveTask}
       />
-    </>
+    </div>
   );
 }
 
-/** Card fields that can change from an edit — detail-only fields are dropped. */
-function pickCardFields(t: TaskDetail): Omit<Task, "id"> {
-  return {
-    title: t.title,
-    priority: t.priority,
-    due: t.due,
-    pic: t.team.find((m) => m.isPic)?.name ?? t.pic,
-    picRef: t.team.find((m) => m.isPic)?.ref ?? t.picRef,
-    teamSize: t.team.filter((m) => m.selected).length,
-    column: t.column,
-  };
+function InsertLine() {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 -translate-y-1 rounded-full bg-accent-strong" />
+  );
 }
