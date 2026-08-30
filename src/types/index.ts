@@ -66,6 +66,7 @@ export interface Project {
 export type MilestoneState = "done" | "current" | "upcoming";
 
 export interface Milestone {
+  id: string;
   name: string;
   date: string;
   state: MilestoneState;
@@ -149,6 +150,17 @@ export interface TaskDetail extends Task {
   description: string;
   comments: Comment[];
   team: { ref: AvatarRef; name: string; role: string; isPic: boolean; selected: boolean }[];
+}
+
+/** Raw form values for creating a task (DB-backed). */
+export interface TaskInput {
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  column: ColumnId;
+  dueDate: string;       // YYYY-MM-DD
+  picId: string;
+  teamIds: string[];
 }
 
 export interface ProjectDocument {

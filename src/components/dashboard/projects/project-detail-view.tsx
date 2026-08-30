@@ -1,20 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Pencil, Plus } from "lucide-react";
-import type { ApprovalHistoryEntry, Contributor, ProjectDocument, ProjectDetail, Task, TaskDetail } from "@/types";
+import type { ApprovalHistoryEntry, Contributor, Milestone, ProjectDocument, ProjectDetail, Task, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Progress } from "@/components/progress";
 import { StatusPill, statusTone } from "@/components/status-pill";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
+import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
 import { ProjectTabs } from "./project-tabs";
 import { AddProjectMembersDialog } from "./add-project-members-dialog";
 import { ContributorsCard } from "./contributors-card";
 import { ApprovalsCard } from "./approvals-card";
 import { TaskBoard } from "@/components/dashboard/tasks/task-board";
 import { NewTaskDialog } from "@/components/dashboard/tasks/new-task-dialog";
+import { useToast } from "@/components/ui/toaster";
 import { DocumentsTab } from "./documents-tab";
 
 export function ProjectDetailView({
@@ -41,11 +44,45 @@ export function ProjectDetailView({
     ...project.contributors.filter((c) => !removedNames.includes(c.name)),
     ...extraContributors,
   ];
+  const router = useRouter();
+  const { toast } = useToast();
   const [newTaskOpen, setNewTaskOpen] = useState(false);
-  const [extraTasks, setExtraTasks] = useState<Task[]>([]);
-  const [extraDetails, setExtraDetails] = useState<Record<string, TaskDetail>>({});
   const [taskList, setTaskList] = useState<Task[] | null>(null);
-  const boardTasks = taskList ?? [...tasks, ...extraTasks];
+  const boardTasks = taskList ?? tasks;
+  const [milestones, setMilestones] = useState<Milestone[]>(project.milestones);
+  const [pendingTarget, setPendingTarget] = useState<Milestone | null>(null);
+  const [moveBusy, setMoveBusy] = useState(false);
+
+  const currentIndex = milestones.findIndex((m) => m.state === "current");
+
+  // "Mark complete" advances to the next stage (lockstep); clicking a stage jumps.
+  const setCurrent = async (target: Milestone) => {
+    setMoveBusy(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/milestones/${target.id}`, {
+        method: "PATCH",
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        alert(j.error ?? "Failed to update milestone");
+        return;
+      }
+      setMilestones((prev) => {
+        const targetIdx = prev.findIndex((m) => m.id === target.id);
+        let currentSeen = false;
+        return prev.map((m, i) => {
+          const isDone = i < targetIdx;
+          if (isDone) return { ...m, state: "done" as const };
+          const state = currentSeen ? "upcoming" : ("current" as Milestone["state"]);
+          currentSeen = true;
+          return { ...m, state };
+        });
+      });
+    } finally {
+      setMoveBusy(false);
+      setPendingTarget(null);
+    }
+  };
 
   return (
     <div className="grid gap-5">
@@ -96,11 +133,25 @@ export function ProjectDetailView({
       {tab === "overview" && (
         <>
           <div className="grid gap-3 rounded-lg bg-surface p-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h3 className="text-[15px] font-semibold text-ink">Timeline</h3>
-              <span className="font-mono text-[11px] text-ink-muted">{project.range}</span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-[11px] text-ink-muted">{project.range}</span>
+                {currentIndex >= 0 && currentIndex < milestones.length - 1 && (
+                  <Button
+                    size="sm"
+                    disabled={moveBusy}
+                    onClick={() => setPendingTarget(milestones[currentIndex + 1])}
+                  >
+                    Mark complete
+                  </Button>
+                )}
+              </div>
             </div>
-            <Timeline milestones={project.milestones} />
+            <Timeline milestones={milestones} onSelect={(id) => {
+              const m = milestones.find((x) => x.id === id);
+              if (m) setPendingTarget(m);
+            }} disabled={moveBusy} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <ContributorsCard contributors={contributors} onAddMembers={() => setAddOpen(true)} />
@@ -133,7 +184,6 @@ export function ProjectDetailView({
             tasks={boardTasks}
             taskDetails={taskDetails}
             members={members}
-            extraDetails={extraDetails}
             onTasksChange={setTaskList}
           />
         </>
@@ -168,11 +218,43 @@ export function ProjectDetailView({
         open={newTaskOpen}
         onOpenChange={setNewTaskOpen}
         members={members}
-        onCreate={(task, detail) => {
-          setExtraTasks((prev) => [task, ...prev]);
-          setExtraDetails((prev) => ({ ...prev, [task.id]: detail }));
+        onCreate={async (_task, _detail, input) => {
+          const res = await fetch(`/api/projects/${project.id}/tasks`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(input),
+          });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            toast({ variant: "error", title: j.error ?? "Failed to create task" });
+            return false;
+          }
+          router.refresh();
+          // Delayed so the toast lands after the modal's closing animation.
+          setTimeout(() => toast({ title: "Task created" }), 250);
+          return true;
         }}
       />
+      <Modal open={pendingTarget !== null} onOpenChange={(open) => !open && setPendingTarget(null)}>
+        <ModalHeader title="Update timeline" onClose={() => setPendingTarget(null)} />
+        <div className="grid gap-1 px-6 pb-6 text-sm text-ink-2">
+          <p>
+            Set the current stage to{" "}
+            <span className="font-medium text-ink">{pendingTarget?.name}</span>?
+          </p>
+          <p className="text-[13px]">
+            Stages before it will be marked done; anything after stays open.
+          </p>
+        </div>
+        <ModalFooter>
+          <Button variant="secondary" onClick={() => setPendingTarget(null)} disabled={moveBusy}>
+            Cancel
+          </Button>
+          <Button onClick={() => pendingTarget && setCurrent(pendingTarget)} disabled={moveBusy || !pendingTarget}>
+            Set this stage
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

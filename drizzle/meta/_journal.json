@@ -15,6 +15,13 @@
       "when": 1787666252973,
       "tag": "0001_aromatic_doctor_strange",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1788067893053,
+      "tag": "0002_dry_nicolaos",
+      "breakpoints": true
     }
   ]
 }

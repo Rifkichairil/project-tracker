@@ -131,7 +131,7 @@ export const milestone = pgTable(
       .notNull()
       .references(() => project.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    dueDate: date("due_date").notNull(),
+    dueDate: date("due_date"), // nullable — new projects start with no dates set
     position: integer("position").notNull().default(0),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check, ChevronDown, Plus, X } from "lucide-react";
+import { Calendar, Check, ChevronDown, Loader2, Plus, X } from "lucide-react";
 import { Popover, Select } from "radix-ui";
 import { initialsOf, toneFor } from "@/lib/member-display";
 import { COLUMNS } from "./task-board";
-import type { ColumnId, Task, TaskDetail, TaskPriority } from "@/types";
+import type { ColumnId, Task, TaskDetail, TaskInput, TaskPriority } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Field, WellInput, WellTextarea } from "@/components/field";
 import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
@@ -25,7 +25,7 @@ export function NewTaskDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   members?: { id: string; name: string; role: string }[];
-  onCreate: (task: Task, detail: TaskDetail) => void;
+  onCreate: (task: Task, detail: TaskDetail, input: TaskInput) => Promise<boolean>;
 }) {
   const teamMembers = members ?? [];
   const [title, setTitle] = useState("");
@@ -35,6 +35,8 @@ export function NewTaskDialog({
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [due, setDue] = useState("");
   const [description, setDescription] = useState("");
+
+  const [saving, setSaving] = useState(false);
 
   // Blank the fields whenever the dialog opens.
   const [prevOpen, setPrevOpen] = useState(open);
@@ -65,8 +67,9 @@ export function NewTaskDialog({
     : "";
   const valid = title.trim() !== "" && due !== "";
 
-  const create = () => {
-    if (!valid || !pic) return;
+  const create = async () => {
+    if (!valid || !pic || saving) return;
+    setSaving(true);
     const id = crypto.randomUUID();
     const task: Task = {
       id,
@@ -102,8 +105,21 @@ export function NewTaskDialog({
           })),
       ],
     };
-    onOpenChange(false);
-    onCreate(task, detail);
+    try {
+      // Dialog stays open until the parent confirms the row is saved + visible.
+      const ok = await onCreate(task, detail, {
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        column,
+        dueDate: due,
+        picId,
+        teamIds,
+      });
+      if (ok !== false) onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -308,12 +324,12 @@ export function NewTaskDialog({
           </div>
         </div>
         <ModalFooter>
-          <Button variant="secondary" className="h-9 px-4" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" className="h-9 px-4" disabled={saving} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button className="h-9 gap-2 px-4" disabled={!valid} onClick={create}>
-            <Plus className="size-4" />
-            Create task
+          <Button className="h-9 gap-2 px-4" disabled={!valid || saving} onClick={create}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+            {saving ? "Creating…" : "Create task"}
           </Button>
         </ModalFooter>
       </div>

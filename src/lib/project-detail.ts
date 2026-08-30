@@ -33,7 +33,7 @@ function weeksLeftLabel(endDate: string) {
   return `${Math.round(days / 7)} weeks left`;
 }
 
-function milestoneState(m: { completedAt: Date | null; dueDate: string }, isFirstOpen: boolean) {
+function milestoneState(m: { completedAt: Date | null }, isFirstOpen: boolean) {
   if (m.completedAt) return "done" as const;
   return isFirstOpen ? ("current" as const) : ("upcoming" as const);
 }
@@ -93,8 +93,11 @@ export async function loadProjectDetail(id: string): Promise<{
 
   let currentFound = false;
   const mappedMilestones: Milestone[] = milestones.map((m) => ({
+    id: m.id,
     name: m.name,
-    date: new Date(`${m.dueDate}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short" }),
+    date: m.dueDate
+      ? new Date(`${m.dueDate}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short" })
+      : "",
     state: milestoneState(m, !currentFound && (currentFound = !m.completedAt)),
   }));
 

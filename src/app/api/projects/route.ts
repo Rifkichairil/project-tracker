@@ -113,5 +113,16 @@ export async function POST(request: Request) {
       .onConflictDoNothing();
   }
 
+  // Seed the standard timeline — due dates are null until the user sets them.
+  const STAGES = ["Proposal", "Approval", "Planning", "Execution", "Completion"];
+  await db.insert(milestone).values(
+    STAGES.map((name, position) => ({
+      id: crypto.randomUUID(),
+      projectId: created.id,
+      name,
+      position,
+    })),
+  );
+
   return NextResponse.json({ project: created }, { status: 201 });
 }
