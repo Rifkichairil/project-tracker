@@ -5,6 +5,7 @@ import { ChevronDown, Users } from "lucide-react";
 import type { ColumnId, Task, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { cn } from "@/lib/utils";
+import { computeNextOrder } from "@/lib/board-order";
 import { TaskDetailDialog } from "./task-detail-dialog";
 import { EditTaskDialog } from "./edit-task-dialog";
 import { DeleteTaskDialog } from "./delete-task-dialog";
@@ -88,8 +89,11 @@ export function TaskBoard({
   // Cards render from the optimistic local order when one exists; otherwise the
   // server data is authoritative. A `null` order means "never reordered here".
   const colTaskIds = (col: ColumnId) => {
-    const src = order ? order[col] ?? [] : tasks.filter((t) => t.column === col);
-    return src.map((id) => tasks.find((t) => t.id === id)).filter((t): t is Task => !!t);
+    // `order` holds id strings; the fallback yields Task objects. Normalize to ids.
+    const ids = order
+      ? order[col] ?? []
+      : tasks.filter((t) => t.column === col).map((t) => t.id);
+    return ids.map((id) => tasks.find((t) => t.id === id)).filter((t): t is Task => !!t);
   };
 
   // Compute the new column order for a drop at `index`, apply it optimistically,
@@ -118,16 +122,16 @@ export function TaskBoard({
 
     // Apply instantly so the board feels synchronous; revert if the server
     // rejects it (a failed reorder must leave the board back on the truth).
+    // Seed non-target columns from the server truth so a drag never empties them.
     const prev = order;
-    const empty: Record<ColumnId, string[]> = { backlog: [], todo: [], "in-progress": [], done: [] };
-    setOrder((cur) => {
-      const next: Record<ColumnId, string[]> = { ...empty, ...(cur ?? {}) };
-      COLUMNS.forEach((c) => {
-        next[c.id] = next[c.id].filter((tid) => tid !== id);
-      });
-      next[col] = newIds;
-      return next;
+    const next = computeNextOrder({
+      order,
+      columnOfId: Object.fromEntries(tasks.map((t) => [t.id, t.column])),
+      movingId: id,
+      target: col,
+      targetIds: newIds,
     });
+    setOrder(next);
     const ok = await onReorder(col, newIds);
     if (!ok) setOrder(prev); // restore the pre-drop layout
   };
