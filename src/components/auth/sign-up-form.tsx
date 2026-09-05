@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Brand } from "@/components/brand";
 import { Field, WellInput } from "@/components/field";
@@ -102,7 +103,8 @@ function SignUpFormInner() {
               <WellInput type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
             </Field>
             {error && <p className="text-sm text-danger">{error}</p>}
-            <Button type="submit" disabled={loading} className="h-10 w-full">
+            <Button type="submit" disabled={loading} className="h-10 w-full gap-2">
+              {loading && <Loader2 className="size-4 animate-spin" />}
               {loading ? "Creating account…" : "Create account"}
             </Button>
           </form>

@@ -14,6 +14,7 @@ import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
 import { ProjectTabs } from "./project-tabs";
 import { AddProjectMembersDialog } from "./add-project-members-dialog";
 import { ContributorsCard } from "./contributors-card";
+import { ManageContributorsDialog } from "./manage-contributors-dialog";
 import { ApprovalsCard } from "./approvals-card";
 import { TaskBoard } from "@/components/dashboard/tasks/task-board";
 import { NewTaskDialog } from "@/components/dashboard/tasks/new-task-dialog";
@@ -38,14 +39,29 @@ export function ProjectDetailView({
   tab: string;
 }) {
   const [addOpen, setAddOpen] = useState(false);
-  const [extraContributors, setExtraContributors] = useState<Contributor[]>([]);
-  const [removedNames, setRemovedNames] = useState<string[]>([]);
-  const contributors = [
-    ...project.contributors.filter((c) => !removedNames.includes(c.name)),
-    ...extraContributors,
-  ];
+  const [manageOpen, setManageOpen] = useState(false);
+  const contributors = project.contributors;
   const router = useRouter();
   const { toast } = useToast();
+
+  // PATCH the full contributor id set, then reload server data so the DB is
+  // the source of truth. Returns false on failure (dialog closes either way;
+  // the error surfaces as a toast).
+  const updateMembers = async (nextIds: string[]) => {
+    const res = await fetch(`/api/projects/${project.id}/members`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberIds: nextIds }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({})) as { error?: string };
+      toast({ variant: "error", title: j.error ?? "Failed to update team." });
+      return false;
+    }
+    router.refresh();
+    setTimeout(() => toast({ title: "Team updated" }), 250);
+    return true;
+  };
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [milestones, setMilestones] = useState<Milestone[]>(project.milestones);
   const [pendingTarget, setPendingTarget] = useState<Milestone | null>(null);
@@ -236,7 +252,11 @@ export function ProjectDetailView({
             }} disabled={moveBusy} />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <ContributorsCard contributors={contributors} onAddMembers={() => setAddOpen(true)} />
+            <ContributorsCard
+              contributors={contributors}
+              onManage={() => setManageOpen(true)}
+              onAddMembers={() => setAddOpen(true)}
+            />
             <ApprovalsCard
               status={project.approvalsStatus}
               chain={project.approvalChain.map((s) => s.name)}
@@ -247,7 +267,11 @@ export function ProjectDetailView({
           </div>
         </>
       )}
-      {tab === "team" && <ContributorsCard contributors={contributors} onAddMembers={() => setAddOpen(true)} />}
+      {tab === "team" && <ContributorsCard
+              contributors={contributors}
+              onManage={() => setManageOpen(true)}
+              onAddMembers={() => setAddOpen(true)}
+            />}
       {tab === "tasks" && (
         <>
           <div className="flex items-center justify-between">
@@ -293,11 +317,26 @@ export function ProjectDetailView({
         open={addOpen}
         onOpenChange={setAddOpen}
         onConfirm={(added, removed) => {
-          setRemovedNames((prev) => [...new Set([...prev, ...removed])]);
-          setExtraContributors((prev) => [
-            ...prev.filter((c) => !removed.includes(c.name)),
-            ...added,
-          ]);
+          const currentIds = new Set(members.map((m) => m.id));
+          const nextIds = [
+            ...members.filter((m) => !removed.includes(m.name)).map((m) => m.id),
+            ...added.filter((m) => !currentIds.has(m.id)).map((m) => m.id),
+          ].filter(Boolean);
+          return updateMembers(nextIds);
+        }}
+      />
+      <ManageContributorsDialog
+        contributors={contributors}
+        open={manageOpen}
+        onOpenChange={setManageOpen}
+        onRemove={(names) =>
+          updateMembers(
+            members.filter((m) => !names.includes(m.name)).map((m) => m.id),
+          )
+        }
+        onAddMembers={() => {
+          setManageOpen(false);
+          setAddOpen(true);
         }}
       />
       <NewTaskDialog

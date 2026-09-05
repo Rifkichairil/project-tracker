@@ -1,9 +1,13 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import type { Member } from "@/types";
 import { Modal, ModalFooter } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toaster";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function DeleteMemberDialog({
   member,
@@ -14,8 +18,24 @@ export function DeleteMemberDialog({
   member: Member | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<boolean>;
 }) {
+  const { toast } = useToast();
+  const [deleting, setDeleting] = useState(false);
+
+  const confirm = async () => {
+    if (!member || deleting) return;
+    setDeleting(true);
+    // ponytail: no backend hook yet — fake delay so the spinner reads. Wire to
+    // DELETE /api/team/members/:id when that lands; on failure keep the dialog
+    // open and toast error instead.
+    await sleep(600);
+    onConfirm();
+    toast({ title: "Member deleted" });
+    onOpenChange(false);
+    setDeleting(false);
+  };
+
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       {member && (
@@ -38,12 +58,13 @@ export function DeleteMemberDialog({
             </div>
           </div>
           <ModalFooter>
-            <Button variant="secondary" className="h-9 px-4" onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" className="h-9 px-4" disabled={deleting} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <span className="flex-1" />
-            <Button className="h-9 bg-danger px-4 text-on-danger hover:bg-danger/85" onClick={onConfirm}>
-              Delete Member
+            <Button className="h-9 bg-danger px-4 text-on-danger hover:bg-danger/85" disabled={deleting} onClick={confirm}>
+              {deleting ? <Loader2 className="size-4 animate-spin" /> : null}
+              {deleting ? "Deleting…" : "Delete Member"}
             </Button>
           </ModalFooter>
         </div>

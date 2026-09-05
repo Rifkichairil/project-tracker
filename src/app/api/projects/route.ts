@@ -4,6 +4,8 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { milestone, project, projectMember, task, teamMember } from "@/db/schema";
+import { sendNotificationEmail } from "@/lib/mail";
+import { ROLE_GROUPS, findRoleRecipients } from "@/lib/email-notify";
 
 /** GET /api/projects — every project with its team, milestones and tasks. */
 export async function GET() {
@@ -126,6 +128,35 @@ export async function POST(request: Request) {
       name,
       position,
     })),
+  );
+
+  const { managerName } = (await db
+    .select({ managerName: teamMember.name })
+    .from(teamMember)
+    .where(eq(teamMember.id, body.managerId ?? ""))
+    .limit(1))[0] ?? { managerName: null };
+
+  const fmtDate = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+
+  const roleRecipients = await findRoleRecipients([...ROLE_GROUPS]);
+  await Promise.all(
+    roleRecipients.map((r) =>
+      sendNotificationEmail({
+        to: r.email,
+        memberName: r.name,
+        subject: `New project: ${name}`,
+        title: "New project created",
+        headline: `a new project was created — ${name} for ${client}.`,
+        rows: [
+          { label: "Project", value: name },
+          { label: "Client", value: client },
+          { label: "Manager", value: managerName ?? "—" },
+          { label: "Timeline", value: `${fmtDate(body.startDate!)} — ${fmtDate(body.endDate!)}` },
+        ],
+        cta: { label: "View project", url: `/projects/${created.id}` },
+      }),
+    ),
   );
 
   return NextResponse.json({ project: created }, { status: 201 });

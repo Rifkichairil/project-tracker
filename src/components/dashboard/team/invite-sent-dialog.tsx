@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Send } from "lucide-react";
+import { Check, Loader2, Send } from "lucide-react";
 import { Modal, ModalFooter } from "@/components/modal";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toaster";
@@ -91,7 +91,7 @@ export function InviteSentDialog({
         </div>
         <ModalFooter>
           <Button variant="secondary" className="h-9 gap-2 px-4" disabled={!memberId || resending} onClick={handleResend}>
-            <Send className="size-4" />
+            {resending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             {resending ? "Sending…" : resent ? "Email re-sent ✓" : "Resend email"}
           </Button>
           <span className="flex-1" />

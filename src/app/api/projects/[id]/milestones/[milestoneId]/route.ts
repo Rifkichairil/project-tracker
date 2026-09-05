@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { milestone } from "@/db/schema";
+import { milestone, project } from "@/db/schema";
+import { sendNotificationEmail } from "@/lib/mail";
+import { ROLE_GROUPS, findRoleRecipients } from "@/lib/email-notify";
 
 /**
  * PATCH /api/projects/[id]/milestones/[milestoneId]
@@ -49,6 +51,30 @@ export async function PATCH(
     .update(milestone)
     .set({ completedAt: null })
     .where(and(eq(milestone.projectId, id), gte(milestone.position, target.position)));
+
+  const [proj] = await db
+    .select({ name: project.name })
+    .from(project)
+    .where(eq(project.id, id))
+    .limit(1);
+
+  const recipients = await findRoleRecipients([...ROLE_GROUPS]);
+  await Promise.all(
+    recipients.map((r) =>
+      sendNotificationEmail({
+        to: r.email,
+        memberName: r.name,
+        subject: `Timeline advanced: ${proj?.name ?? "Project"}`,
+        title: "Project timeline advanced",
+        headline: `the timeline for ${proj?.name ?? "this project"} moved forward — the current stage is now ${target.name}.`,
+        rows: [
+          { label: "Project", value: proj?.name ?? "—" },
+          { label: "Current stage", value: target.name },
+        ],
+        cta: { label: "View project", url: `/projects/${id}` },
+      }),
+    ),
+  );
 
   return NextResponse.json({ ok: true });
 }

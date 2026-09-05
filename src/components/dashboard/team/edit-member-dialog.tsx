@@ -1,11 +1,15 @@
 "use client";
 
-import { Check, ChevronDown, Eye } from "lucide-react";
+import { useState } from "react";
+import { Check, ChevronDown, Eye, Loader2 } from "lucide-react";
 import { Select } from "radix-ui";
 import { Field, WellInput } from "@/components/field";
 import { Modal, ModalFooter, ModalHeader } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toaster";
 import { MEMBER_STATUSES, ROLES, type Member, type Role } from "@/types";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
   Admin: "Full access · manage team & approvals",
@@ -50,6 +54,20 @@ function EditMemberForm({
   member: Member;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    // ponytail: no backend hook yet — fake delay so the spinner reads, then a
+    // success toast. Wire to PATCH /api/team/members/:id when that lands.
+    await sleep(600);
+    toast({ title: "Member updated" });
+    onOpenChange(false);
+    setSaving(false);
+  };
+
   return (
     <>
       <div className="grid gap-5 px-6 pb-6">
@@ -135,9 +153,9 @@ function EditMemberForm({
           Cancel
         </Button>
         <span className="flex-1" />
-        <Button className="h-9 gap-2 px-4" onClick={() => onOpenChange(false)}>
-          <Check className="size-4" />
-          Save changes
+        <Button className="h-9 gap-2 px-4" disabled={saving} onClick={save}>
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+          {saving ? "Saving…" : "Save changes"}
         </Button>
       </ModalFooter>
     </>

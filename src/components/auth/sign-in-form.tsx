@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Eye } from "lucide-react";
+import { Check, Eye, Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Brand } from "@/components/brand";
 import { Field, WellInput } from "@/components/field";
@@ -93,7 +93,8 @@ export function SignInForm() {
               <span className="text-[13.5px] text-ink-2">Keep me signed in</span>
             </label>
             {error && <p className="text-sm text-danger">{error}</p>}
-            <Button type="submit" disabled={loading} className="h-10 w-full">
+            <Button type="submit" disabled={loading} className="h-10 w-full gap-2">
+              {loading && <Loader2 className="size-4 animate-spin" />}
               {loading ? "Signing in…" : "Sign in"}
             </Button>
           </form>

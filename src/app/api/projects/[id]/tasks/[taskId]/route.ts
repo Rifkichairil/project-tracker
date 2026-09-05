@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import { and, eq, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { task, taskMember } from "@/db/schema";
+import { project, task, taskMember } from "@/db/schema";
+import { sendNotificationEmail } from "@/lib/mail";
+import { findMembersById } from "@/lib/email-notify";
 
 /**
  * PATCH /api/projects/[id]/tasks/[taskId]
@@ -28,7 +30,7 @@ export async function PATCH(
   }
 
   const [existing] = await db
-    .select({ id: task.id, column: task.column })
+    .select({ id: task.id, column: task.column, title: task.title })
     .from(task)
     .where(and(eq(task.id, taskId), eq(task.projectId, id)));
   if (!existing) {
@@ -58,8 +60,19 @@ export async function PATCH(
 
   // Assignees are a full-set replace when offered. No db.transaction — the
   // neon-http driver doesn't support it; delete+insert self-heals on retry.
+  let teamAddedIds: string[] = [];
+  let teamRemovedIds: string[] = [];
   if (Array.isArray(body.teamIds)) {
     const teamIds = (body.teamIds as unknown[]).filter((x): x is string => typeof x === "string");
+    const existingAssignees = await db
+      .select({ teamMemberId: taskMember.teamMemberId })
+      .from(taskMember)
+      .where(eq(taskMember.taskId, taskId));
+    const oldIds = existingAssignees.map((r) => r.teamMemberId);
+    const newSet = new Set(teamIds);
+    teamAddedIds = teamIds.filter((x) => !oldIds.includes(x));
+    teamRemovedIds = oldIds.filter((x) => !newSet.has(x));
+
     await db.delete(taskMember).where(eq(taskMember.taskId, taskId));
     if (teamIds.length > 0) {
       await db.insert(taskMember).values(
@@ -67,6 +80,46 @@ export async function PATCH(
       );
     }
   }
+
+  // Notify newly-assigned/removed assignees + a changed PIC.
+  const [proj] = await db
+    .select({ name: project.name })
+    .from(project)
+    .where(eq(project.id, id))
+    .limit(1);
+  const projectName = proj?.name ?? "Project";
+  const taskTitle = typeof body.title === "string" && body.title.trim() ? body.title.trim() : existing.title;
+
+  const toNotify = await findMembersById([...teamAddedIds, ...teamRemovedIds].filter(Boolean));
+  await Promise.all(
+    toNotify.map((m) =>
+      teamRemovedIds.includes(m.id)
+        ? sendNotificationEmail({
+            to: m.email,
+            memberName: m.name,
+            subject: `Removed from a task: ${taskTitle}`,
+            title: "Removed from a task",
+            headline: `you've been removed from the task "${taskTitle}" on ${projectName}.`,
+            rows: [
+              { label: "Project", value: projectName },
+              { label: "Task", value: taskTitle },
+            ],
+            cta: { label: "View project", url: `/projects/${id}?tab=tasks` },
+          })
+        : sendNotificationEmail({
+            to: m.email,
+            memberName: m.name,
+            subject: `Assigned to a task: ${taskTitle}`,
+            title: "You've been assigned a task",
+            headline: `you've been assigned to the task "${taskTitle}" on ${projectName}.`,
+            rows: [
+              { label: "Project", value: projectName },
+              { label: "Task", value: taskTitle },
+            ],
+            cta: { label: "View task", url: `/projects/${id}?tab=tasks` },
+          }),
+    ),
+  );
 
   const [updated] = await db.select().from(task).where(eq(task.id, taskId)).limit(1);
   return NextResponse.json({ task: updated });

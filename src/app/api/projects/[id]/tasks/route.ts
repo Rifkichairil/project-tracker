@@ -4,6 +4,8 @@ import { eq, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { project, task, taskMember } from "@/db/schema";
+import { sendNotificationEmail } from "@/lib/mail";
+import { findMembersById } from "@/lib/email-notify";
 
 /**
  * POST /api/projects/[id]/tasks
@@ -67,6 +69,26 @@ export async function POST(
       })),
     );
   }
+
+  const assigneeIds = [...teamIds, body.picId];
+  const assignees = await findMembersById(assigneeIds);
+  const projectName = proj[0]?.name ?? "Project";
+  await Promise.all(
+    assignees.map((m) =>
+      sendNotificationEmail({
+        to: m.email,
+        memberName: m.name,
+        subject: `Assigned to a task: ${body.title.trim()}`,
+        title: "You've been assigned a task",
+        headline: `you've been assigned to the task "${body.title.trim()}" on the project ${projectName}.`,
+        rows: [
+          { label: "Project", value: projectName },
+          { label: "Task", value: body.title.trim() },
+        ],
+        cta: { label: "View task", url: `/projects/${id}?tab=tasks` },
+      }),
+    ),
+  );
 
   return NextResponse.json({ ok: true, id: taskId });
 }

@@ -49,8 +49,8 @@ export function Toaster({ children }: { children: React.ReactNode }) {
                 <AlertTriangle className="size-3 text-danger" />
               </span>
             ) : (
-              <span className="flex size-5 items-center justify-center rounded-full bg-accent-soft">
-                <Check className="size-3 text-accent-strong" />
+              <span className="flex size-5 items-center justify-center rounded-full bg-sage-soft">
+                <Check className="size-3 text-sage" />
               </span>
             )}
             <div className="min-w-0">
