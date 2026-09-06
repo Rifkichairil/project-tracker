@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, ChevronDown, Loader2, Pencil, Send, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { AtSign, Check, ChevronDown, Loader2, Pencil, Send, Trash2, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Select } from "radix-ui";
 import type { ColumnId, TaskDetail } from "@/types";
 import { Avatar } from "@/components/avatar";
 import { Modal, ModalFooter } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { initialsOf, toneFor } from "@/lib/member-display";
 import { COLUMNS } from "./task-board";
 
 const PRIO_BADGE: Record<string, string> = {
@@ -42,6 +43,7 @@ export function TaskDetailDialog({
   const [saving, setSaving] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [mentionOpen, setMentionOpen] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState("");
   const [posting, setPosting] = useState(false);
 
   // Seed the dropdown from the task's status whenever the dialog opens (a
@@ -74,16 +76,44 @@ export function TaskDetailDialog({
 
   const handleCommentChange = (value: string) => {
     setCommentText(value);
-    setMentionOpen(value[value.length - 1] === "@");
+    updateMention(value);
   };
 
-  const pickMention = (name: string) => {
-    // Grab the partial token the user was typing after the last non-mention char.
+  const [mentionIdx, setMentionIdx] = useState(0);
+  const mentionCandidates = useMemo(() => {
+    const q = mentionQuery.trim().toLowerCase();
+    const list = q ? members.filter((m) => m.name.toLowerCase().includes(q)) : members;
+    return list.slice(0, 6); // cap long teams
+  }, [members, mentionQuery]);
+
+  // Parse "@prefix" at the end of the current token whenever the caret sits
+  // after a "@". Only then show the suggestion list.
+  const updateMention = (value: string) => {
+    const at = value.lastIndexOf("@");
+    if (at === -1 || at > value.length - 1 || value[at + 1] === " ") {
+      setMentionOpen(false);
+      return;
+    }
+    setMentionQuery(value.slice(at + 1));
+    setMentionIdx(0);
+    setMentionOpen(true);
+  };
+
+  const selectMention = (name: string) => {
     const at = commentText.lastIndexOf("@");
-    const prefix = commentText.slice(0, at);
-    if (prefix.endsWith(" ")) setCommentText(`${prefix}${name} `);
-    else setCommentText(`${prefix} @${name} `);
+    if (at === -1) return;
+    // Keep whatever came before "@" (text, space) and swap in the chosen name.
+    setCommentText(commentText.slice(0, at) + `@${name} `);
     setMentionOpen(false);
+    setMentionIdx(0);
+  };
+
+  const onCommentKeyDown = (e: React.KeyboardEvent) => {
+    if (!mentionOpen || mentionCandidates.length === 0) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionCandidates.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length); }
+    else if (e.key === "Enter") { e.preventDefault(); const c = mentionCandidates[mentionIdx]; if (c) selectMention(c.name); }
+    else if (e.key === "Escape") { setMentionOpen(false); }
   };
 
   const postComment = async () => {
@@ -217,29 +247,44 @@ export function TaskDetailDialog({
               ))}
             </div>
             <div className="relative">
-              {mentionOpen && members.length > 0 && (
-                <div className="absolute bottom-full left-0 z-50 mb-1.5 w-full rounded-md border border-line bg-surface p-1 shadow-2xl">
-                  {members.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => pickMention(m.name)}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] text-ink hover:bg-well"
-                    >
-                      <Avatar initials={m.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()} tone="accent" size={20} />
-                      {m.name}
-                      <span className="font-mono text-[10.5px] text-ink-muted">{m.role}</span>
-                    </button>
-                  ))}
-                </div>
+              {mentionOpen && (
+                <>
+                  <div className="absolute bottom-full left-0 z-50 mb-1.5 max-h-[208px] w-full overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-2xl">
+                    {mentionCandidates.length === 0 ? (
+                      <p className="px-2.5 py-2 text-[12.5px] text-ink-muted">No teammates match “{mentionQuery}”</p>
+                    ) : (
+                      mentionCandidates.map((m, i) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onMouseDown={(e) => { e.preventDefault(); selectMention(m.name); }}
+                          onMouseEnter={() => setMentionIdx(i)}
+                          className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] text-ink ${i === mentionIdx ? "bg-well" : "hover:bg-well"}`}
+                        >
+                          <Avatar initials={initialsOf(m.name)} tone={toneFor(members.findIndex((x) => x.id === m.id))} size={20} />
+                          <span className="truncate">{m.name}</span>
+                          <span className="ml-auto font-mono text-[10.5px] text-ink-muted">{m.role}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  {mentionCandidates.length === 1 && (
+                    <span className="mt-1 block text-[11px] text-ink-muted">Press Enter to mention {mentionCandidates[0].name}</span>
+                  )}
+                </>
               )}
               <div className="flex h-10 items-center rounded-md bg-well px-3">
                 <input
                   value={commentText}
                   onChange={(e) => handleCommentChange(e.target.value)}
-                  placeholder="Add a comment… @ to mention a teammate"
-                  className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
+                  onKeyDown={onCommentKeyDown}
+                  placeholder="Add a comment…"
+                  className="min-w-0 w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
                 />
+                <span className="flex shrink-0 items-center gap-1 pr-1 font-mono text-[10.5px] text-ink-muted" title="Type @ to mention a teammate">
+                  <AtSign className="size-3" />
+                  mention
+                </span>
                 <Button className="h-7 gap-1.5 px-3 text-[13px]" onClick={postComment} disabled={posting || !commentText.trim()}>
                   <Send className="size-3.5" />
                   {posting ? "Posting…" : "Post"}
