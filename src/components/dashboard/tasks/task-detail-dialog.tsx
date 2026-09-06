@@ -25,6 +25,8 @@ export function TaskDetailDialog({
   onEdit,
   onDeleteRequest,
   onMoveTask,
+  onAddComment,
+  members = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -32,14 +34,24 @@ export function TaskDetailDialog({
   onEdit: () => void;
   onDeleteRequest: () => void;
   onMoveTask: (taskId: string, column: ColumnId) => Promise<boolean>;
+  onAddComment: (taskId: string, text: string) => Promise<boolean>;
+  members?: { id: string; name: string; role: string }[];
 }) {
   const pic = (task?.team.find((m) => m.isPic) ?? task?.team[0])!;
   const [column, setColumn] = useState<ColumnId>("backlog");
   const [saving, setSaving] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [mentionOpen, setMentionOpen] = useState(false);
+  const [posting, setPosting] = useState(false);
 
   // Seed the dropdown from the task's status whenever the dialog opens (a
   // fresh opener means a fresh task, e.g. after an edit saved on the DB).
   const [prevOpen, setPrevOpen] = useState(open);
+
+  // Local comment list seeded from the task; a posted comment appends here
+  // without waiting for a server round-trip to rebuild the dialog.
+  const [comments, setComments] = useState(task?.comments ?? []);
+  if (prevOpen !== open) setComments(task?.comments ?? []);
   const currentColumn = (COLUMNS.find((c) => c.name === task?.status)?.id ??
     task?.column ??
     "backlog") as ColumnId;
@@ -57,6 +69,46 @@ export function TaskDetailDialog({
       if ((await onMoveTask(task.id, column)) !== false) onOpenChange(false);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCommentChange = (value: string) => {
+    setCommentText(value);
+    setMentionOpen(value[value.length - 1] === "@");
+  };
+
+  const pickMention = (name: string) => {
+    // Grab the partial token the user was typing after the last non-mention char.
+    const at = commentText.lastIndexOf("@");
+    const prefix = commentText.slice(0, at);
+    if (prefix.endsWith(" ")) setCommentText(`${prefix}${name} `);
+    else setCommentText(`${prefix} @${name} `);
+    setMentionOpen(false);
+  };
+
+  const postComment = async () => {
+    if (!task || !commentText.trim() || posting) return;
+    setPosting(true);
+    try {
+      const ok = await onAddComment(task.id, commentText.trim());
+      if (ok) {
+        // Optimistically append; the dialog's number updates immediately and
+        // the server rebroadcasts via refresh once the user navigates.
+        setComments((prev) => [
+          ...prev,
+          {
+            initials: task.team.find((m) => m.isPic)?.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() ?? "?",
+            tone: "accent" as const,
+            author: task.team.find((m) => m.isPic)?.name ?? "You",
+            time: "just now",
+            text: commentText.trim(),
+          },
+        ]);
+        setCommentText("");
+      }
+    } finally {
+      setPosting(false);
+      setMentionOpen(false);
     }
   };
 
@@ -150,26 +202,49 @@ export function TaskDetailDialog({
               </div>
             </div>
             <div className="grid gap-3">
-              <span className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">Comments · {task.comments.length}</span>
-              {task.comments.map((c) => (
-                <div key={c.author} className="flex gap-3">
+              <span className="font-mono text-[11px] uppercase tracking-wide text-ink-muted">Comments · {comments.length}</span>
+              {comments.map((c) => (
+                <div key={c.author + c.time + c.text} className="flex gap-3">
                   <Avatar initials={c.initials} tone={c.tone} size={24} />
                   <div className="grid flex-1 gap-1">
                     <div className="flex items-baseline gap-2">
                       <span className="text-[12.5px] font-medium text-ink">{c.author}</span>
                       <span className="font-mono text-[10.5px] text-ink-muted">{c.time}</span>
                     </div>
-                    <p className="text-[13px] text-ink-2">{c.text}</p>
+                    <p className="text-[13px] text-ink-2 whitespace-pre-wrap break-words">{c.text}</p>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="flex h-10 items-center rounded-md bg-well px-3">
-              <input placeholder="Add a comment…" className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted" />
-              <Button className="h-7 gap-1.5 px-3 text-[13px]">
-                <Send className="size-3.5" />
-                Post
-              </Button>
+            <div className="relative">
+              {mentionOpen && members.length > 0 && (
+                <div className="absolute bottom-full left-0 z-50 mb-1.5 w-full rounded-md border border-line bg-surface p-1 shadow-2xl">
+                  {members.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => pickMention(m.name)}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] text-ink hover:bg-well"
+                    >
+                      <Avatar initials={m.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()} tone="accent" size={20} />
+                      {m.name}
+                      <span className="font-mono text-[10.5px] text-ink-muted">{m.role}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex h-10 items-center rounded-md bg-well px-3">
+                <input
+                  value={commentText}
+                  onChange={(e) => handleCommentChange(e.target.value)}
+                  placeholder="Add a comment… @ to mention a teammate"
+                  className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
+                />
+                <Button className="h-7 gap-1.5 px-3 text-[13px]" onClick={postComment} disabled={posting || !commentText.trim()}>
+                  <Send className="size-3.5" />
+                  {posting ? "Posting…" : "Post"}
+                </Button>
+              </div>
             </div>
           </div>
           <ModalFooter>

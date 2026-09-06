@@ -1,6 +1,6 @@
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { milestone, project, projectApproval, projectDocument, projectMember, task, teamMember } from "@/db/schema";
+import { milestone, project, projectApproval, projectDocument, projectMember, task, taskComment, teamMember } from "@/db/schema";
 import type {
   ApprovalHistoryEntry,
   ApprovalStep,
@@ -149,6 +149,15 @@ export async function loadProjectDetail(id: string): Promise<{
   const shortName = (full: string | null) =>
     full ? `${full.split(/\s+/)[0]} ${full.split(/\s+/)[1]?.[0] ?? ""}.`.trim() : "—";
 
+  const relativeTime = (d: Date) => {
+    const mins = Math.floor((Date.now() - d.getTime()) / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins} min ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs} h ago`;
+    return new Date(d).toLocaleDateString("en-US", { day: "numeric", month: "short" });
+  };
+
   const COLUMN_LABEL: Record<string, string> = {
     backlog: "Backlog",
     todo: "To do",
@@ -177,6 +186,23 @@ export async function loadProjectDetail(id: string): Promise<{
     : [];
   const toneFor = (i: number) => (["accent", "sage", "slate", "danger", "neutral"] as const)[i % 5];
 
+  // Comments per task (with author) for the detail dialog.
+  const commentRows = taskRows.length
+    ? await db
+        .select({
+          taskId: taskComment.taskId,
+          id: taskComment.id,
+          text: taskComment.text,
+          createdAt: taskComment.createdAt,
+          author: teamMember.name,
+          authorId: teamMember.id,
+        })
+        .from(taskComment)
+        .innerJoin(teamMember, eq(taskComment.authorMemberId, teamMember.id))
+        .where(sql`${taskComment.taskId} IN (${sql.join(taskRows.map((r) => sql`${r.t.id}`), sql`, `)})`)
+        .orderBy(taskComment.createdAt)
+    : [];
+
   const taskDetails: Record<string, TaskDetail> = {};
   for (const [i, r] of taskRows.entries()) {
     const team = assigneeRows
@@ -195,7 +221,15 @@ export async function loadProjectDetail(id: string): Promise<{
       created: new Date(r.t.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short" }),
       dueFull: r.t.dueDate ? fmtDate(r.t.dueDate) : "—",
       description: r.t.description ?? "",
-      comments: [], // ponytail: comment table arrives with the timesheet module
+      comments: commentRows
+        .filter((c) => c.taskId === r.t.id)
+        .map((c) => ({
+          initials: c.author.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?",
+          tone: "accent" as const,
+          author: c.author,
+          time: relativeTime(c.createdAt),
+          text: c.text,
+        })),
       team: team.length > 0 ? team : [],
     };
     if (!picEntry && members.length > 0) {

@@ -131,7 +131,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           projectStart: proj.startDate,
           projectEnd: proj.endDate,
           actorName: actor.name,
-          currentStep: step.name,
           nextStep: nextStep.name,
           projectUrl,
         }).catch(() => {});

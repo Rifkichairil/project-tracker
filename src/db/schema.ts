@@ -166,6 +166,23 @@ export const task = pgTable(
   ],
 );
 
+/** Comments posted on a task. A comment may @-mention team members. */
+export const taskComment = pgTable(
+  "task_comment",
+  {
+    id: text("id").primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => task.id, { onDelete: "cascade" }),
+    authorMemberId: text("author_member_id")
+      .notNull()
+      .references(() => teamMember.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("task_comment_task_idx").on(table.taskId, table.createdAt)],
+);
+
 /** Task ↔ team_member junction: assignees besides the PIC. */
 export const taskMember = pgTable(
   "task_member",

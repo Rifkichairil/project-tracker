@@ -69,6 +69,7 @@ export function TaskBoard({
   onDeleteTask,
   onMoveTask,
   onReorder,
+  onAddComment,
 }: {
   tasks: Task[];
   taskDetails?: Record<string, TaskDetail>;
@@ -77,6 +78,7 @@ export function TaskBoard({
   onDeleteTask: (taskId: string) => Promise<boolean>;
   onMoveTask: (taskId: string, column: ColumnId) => Promise<boolean>;
   onReorder: (column: ColumnId, taskIds: string[]) => Promise<boolean>;
+  onAddComment: (taskId: string, text: string) => Promise<boolean>;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
@@ -233,6 +235,8 @@ export function TaskBoard({
           setDeletingId(id);
         }}
         onMoveTask={onMoveTask}
+        onAddComment={onAddComment}
+        members={members}
       />
       <DeleteTaskDialog
         task={deletingId ? taskDetails[deletingId] ?? null : null}

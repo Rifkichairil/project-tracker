@@ -143,6 +143,23 @@ export function ProjectDetailView({
     return true;
   };
 
+  // Post a task comment; the server resolves @Name mentions → in-app +
+  // email notifications. On success the dialog appends optimistically, then a
+  // refresh keeps the server's copy authoritative.
+  const addComment = async (taskId: string, text: string) => {
+    const res = await fetch(`/api/projects/${project.id}/tasks/${taskId}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast({ variant: "error", title: (j as { error?: string }).error ?? "Failed to post comment" });
+      return false;
+    }
+    return true;
+  };
+
   const reorderTasks = async (column: string, taskIds: string[]) => {
     const res = await fetch(`/api/projects/${project.id}/tasks/reorder`, {
       method: "PATCH",
@@ -295,6 +312,7 @@ export function ProjectDetailView({
             onDeleteTask={deleteTask}
             onMoveTask={moveTask}
             onReorder={reorderTasks}
+            onAddComment={addComment}
           />
         </>
       )}
