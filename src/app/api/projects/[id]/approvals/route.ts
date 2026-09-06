@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { project, projectApproval, projectMember, teamMember } from "@/db/schema";
 import { APPROVAL_CHAIN } from "@/lib/project-detail";
 import { createNotification } from "@/lib/notify";
-import { sendApprovalEmail } from "@/lib/mail";
+import { sendApprovalEmail, sendNotificationEmail } from "@/lib/mail";
 
 const ACTIONS = ["approved", "rejected", "returned", "submitted"] as const;
 type Action = (typeof ACTIONS)[number];
@@ -31,6 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   }
   const action = body.action as Action;
+  const note = body.note?.trim() || "";
 
   // The actor is the signed-in user's linked team member.
   const actorRows = await db
@@ -90,7 +91,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     step: step.name,
     action,
     actorId: actor.id,
-    note: body.note?.trim() || null,
+    note: note || null,
   });
 
   // ── Advance chain on approve ──────────────────────────────────────
@@ -120,7 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
   }
 
-  // ── Notify next approver ──────────────────────────────────────────
+  // ── Notify on approve: next reviewer ─────────────────────────────
   // Only on "approved" and only when there IS a next step.
   if (action === "approved" && stepIndex < APPROVAL_CHAIN.length - 1) {
     const nextStep = APPROVAL_CHAIN[nextStepIndex];
@@ -129,7 +130,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (nextReviewerRole !== "—") {
       // Find all team members with the next reviewer role who are on this project.
       const nextReviewers = await db
-        .select({ id: teamMember.id, name: teamMember.name, email: teamMember.email })
+        .select({ id: teamMember.id, name: teamMember.name, email: teamMember.email, userId: teamMember.userId })
         .from(teamMember)
         .innerJoin(
           projectMember,
@@ -149,8 +150,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const notifBody = `${actor.name} (${actor.role}) approved "${step.name}". Your review is needed at "${nextStep.name}". Status: ${proj.status}. Timeline: ${dateRange}.`;
 
       for (const reviewer of nextReviewers) {
-        // In-app notification
-        createNotification(reviewer.id, notifTitle, notifBody, projectUrl).catch(() => {});
+        // In-app notification — to the auth user, not the member row.
+        if (reviewer.userId) createNotification(reviewer.userId, notifTitle, notifBody, projectUrl).catch(() => {});
 
         // Email (fire-and-forget, don't block the response)
         sendApprovalEmail({
@@ -163,6 +164,52 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           actorName: actor.name,
           nextStep: nextStep.name,
           projectUrl,
+        }).catch(() => {});
+      }
+    }
+  }
+
+  // ── Notify on reject: the project's creator/owner ───────────────
+  // Reject means "needs fixing", so the person who owns the project (the
+  // manager) is the one who should hear about it — not the current reviewer.
+  if (action === "rejected") {
+    const projectUrl = `/projects/${proj.id}?tab=approvals`;
+    const notifTitle = `Project rejected: ${proj.name}`;
+    const notifBody = `${actor.name} (${actor.role}) ${note ? `rejected "${step.name}" — ${note.slice(0, 200)}` : `rejected "${step.name}".`} Status: ${proj.status}.`;
+
+    // Manager (project owner) = recipient; fall back to all assignees on the
+    // project if there is no manager row.
+    const owners = await db
+      .select({ id: teamMember.id, name: teamMember.name, email: teamMember.email, userId: teamMember.userId })
+      .from(teamMember)
+      .innerJoin(projectMember, eq(teamMember.id, projectMember.teamMemberId))
+      .where(
+        and(
+          eq(projectMember.projectId, proj.id),
+          proj.managerId
+            ? eq(teamMember.id, proj.managerId)
+            : // no manager set → notify every assignee so the rejection lands
+              eq(teamMember.status, "Active"),
+        ),
+      );
+
+    for (const owner of owners) {
+      if (owner.userId && owner.id !== actor.id) {
+        createNotification(owner.userId, notifTitle, notifBody, projectUrl).catch(() => {});
+      }
+      if (owner.email && owner.id !== actor.id) {
+        sendNotificationEmail({
+          to: owner.email,
+          memberName: owner.name,
+          subject: `Project rejected: ${proj.name}`,
+          title: "Project rejected",
+          headline: `${actor.name} (${actor.role}) rejected "${step.name}"${note ? ` — "${note.slice(0, 300)}"` : ""}.`,
+          rows: [
+            { label: "Project", value: proj.name },
+            { label: "Status", value: proj.status },
+            { label: "Rejected at", value: step.name },
+          ],
+          cta: { label: "Review project", url: projectUrl },
         }).catch(() => {});
       }
     }
